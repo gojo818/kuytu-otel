@@ -17,7 +17,7 @@ var voice := Voice.new()
 
 func _ready() -> void:
 	add_child(voice)
-	voice.chunk.connect(func(d: Array) -> void: if state == TALK: Net.send("vo", [call_id] + d, false))
+	voice.chunk.connect(func(d: Array) -> void: Net.send("vo", [call_id if state == TALK else 0] + d, false))
 
 func _sig(k: String, to := 0) -> void: Net.send("ph", [k, call_id, to])
 
@@ -26,7 +26,7 @@ func dial(n: int) -> void:
 	note = ""
 	if g.order.size() == 1:
 		Sfx.play("whisper", 1)
-		said = CREEPY.pick_random()
+		said = tr(CREEPY.pick_random())
 		said_t = 5
 		return
 	var to := 0
@@ -45,7 +45,7 @@ func dial(n: int) -> void:
 	peers.clear()
 	timer = 18
 	ring_t = 0
-	note = "Çalıyor: " + ("HERKES" if n == 0 else g.pname(to))
+	note = tr("Çalıyor: ") + (tr("HERKES") if n == 0 else g.pname(to))
 	_sig("ring", to)
 
 func answer() -> void:
@@ -58,7 +58,6 @@ func answer() -> void:
 func _talk() -> void:
 	state = TALK
 	note = ""
-	voice.start()
 
 func hang() -> void:
 	if state == IDLE: return
@@ -70,15 +69,14 @@ func _end(why: String) -> void:
 	state = IDLE
 	peers.clear()
 	note = why
-	voice.stop()
 
 func say(i: int) -> void:
 	if state != TALK: return
 	Net.send("ph", ["say", call_id, i])
-	_heard("Sen", i)
+	_heard(tr("Sen"), i)
 
 func _heard(who: String, i: int) -> void:
-	said = "%s: %s" % [who, PHRASES[clampi(i, 0, PHRASES.size() - 1)]]
+	said = "%s: %s" % [who, tr(PHRASES[clampi(i, 0, PHRASES.size() - 1)])]
 	said_t = 5
 	Sfx.play("beep", 0.5, 0.7)
 
@@ -106,17 +104,21 @@ func signal_in(id: int, k: String, c: int, to: int) -> void:
 		"here": if c == call_id and state == TALK and to == Net.my_id and not id in peers: peers.append(id)
 		"hang":
 			if c != call_id: return
-			if state == RINGING and id == from: _end("Cevapsız arama: " + g.pname(id))
+			if state == RINGING and id == from: _end(tr("Cevapsız arama: ") + g.pname(id))
 			elif state == TALK:
 				peers.erase(id)
 				if peers.is_empty(): _end("Karşı taraf kapattı.")
 		"say": if c == call_id and state == TALK: _heard(g.pname(id), to)
 
 func voice_in(id: int, d: Array) -> void:
-	if state == TALK and d[0] == call_id: voice.receive(id, [d[1], d[2], d[3]])
+	if (state == TALK and d[0] == call_id) or id in g.near_ids(): voice.receive(id, [d[1], d[2], d[3]])
 
 func _process(d: float) -> void:
 	said_t -= d
+	# telefonda ya da aynı odadayken mikrofon açık
+	var on := state == TALK or not g.near_ids().is_empty()
+	if on and not voice.live: voice.start()
+	elif not on and voice.live: voice.stop()
 	if state == CALLING or state == RINGING:
 		timer -= d
 		ring_t -= d

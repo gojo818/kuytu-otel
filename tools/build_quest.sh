@@ -9,7 +9,7 @@ ANDROID_SOURCE=${ANDROID_SOURCE:-$HOME/.local/share/godot/export_templates/$V/an
 : "${ANDROID_HOME:?}" "${VENDORS:?}"; [ -f "$KEYSTORE" ]
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}
 W=${WORK:-$(mktemp -d)}; mkdir -p "$W"
-cp -r fonts scripts shaders audio textures main.tscn project.godot "$W"/ 
+cp -r fonts scripts shaders audio textures chars lang main.tscn project.godot "$W"/ 
 mkdir -p "$W/addons" "$W/android/build"; cp -r "$VENDORS/asset/addons/godotopenxrvendors" "$W/addons/"
 unzip -qo "$ANDROID_SOURCE" -d "$W/android/build"; echo -n "$V" > "$W/android/.build_version"; touch "$W/android/build/.gdignore"
 # Maven Central istek sınırı koyabildiği için Google'ın resmî aynası; ön sürüm deposu gerekmez
@@ -19,6 +19,7 @@ python3 - "$W" <<'P'
 import sys,re
 w=sys.argv[1]; s=open(w+'/project.godot').read()
 s+='''
+[rendering]
 anti_aliasing/quality/msaa_3d=2
 
 [xr]
@@ -33,7 +34,7 @@ shaders/enabled=true
 open(w+'/project.godot','w').write(s)
 e=open('export_presets.cfg').read().split('[preset.1]')[0]
 e=e.replace('name="Android"','name="Quest"').replace('gradle_build/use_gradle_build=false','gradle_build/use_gradle_build=true\ngradle_build/export_format=0\ngradle_build/min_sdk="29"\ngradle_build/target_sdk="34"')
-e=e.replace('architectures/armeabi-v7a=true','architectures/armeabi-v7a=false').replace('com.kuytu.otel"','com.kuytu.otel.quest"').replace('name="KUYTU OTEL"','name="KUYTU OTEL VR"')
+e=e.replace('architectures/armeabi-v7a=true','architectures/armeabi-v7a=false').replace('com.kuytu.otel"','com.kuytu.otel.quest"').replace('name="Don\'t Let Them Up"','name="Don\'t Let Them Up VR"')
 e+='''xr_features/xr_mode=1
 xr_features/enable_meta_plugin=true
 meta_xr_features/quest_1_support=false
@@ -47,6 +48,6 @@ export XDG_CONFIG_HOME="$W/.cfg"; mkdir -p "$XDG_CONFIG_HOME/godot"; touch "$W/.
 printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JH" > "$XDG_CONFIG_HOME/godot/editor_settings-4.7.tres"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KEYSTORE GODOT_ANDROID_KEYSTORE_RELEASE_USER=kuytu GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYPASS
 $G --headless --path "$W" --import || true
-rm -f "$P/build/KUYTU-Quest3.apk"
-$G --headless --path "$W" --export-release Quest "$P/build/KUYTU-Quest3.apk"
-ls -la "$P/build/KUYTU-Quest3.apk"
+rm -f "$P/build/DontLetThemUp-Quest3.apk"
+$G --headless --path "$W" --export-release Quest "$P/build/DontLetThemUp-Quest3.apk"
+ls -la "$P/build/DontLetThemUp-Quest3.apk"

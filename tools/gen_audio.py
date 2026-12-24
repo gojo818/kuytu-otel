@@ -106,16 +106,6 @@ S["knock"] = (reverb(lay(1.2, [(i * .28, thump(170, .2) + .5 * filt(noise(.2), 3
 S["bang"] = (reverb(np.tanh(3 * lay(1.6, [(t, 1.4 * thump(80, .4) + filt(noise(.4), 100, 1200) * env(int(.4*SR), .001, .1)) for t in (0, .3, .52, 1.0)])), 1.4, .3), .95)
 S["static"] = (filt(noise(.35), 700, 6000) * env(int(.35*SR), .005, .3), .4)
 d = 1.8; n = int(d*SR); S["powerdown"] = (reverb(filt(osc(np.linspace(220, 22, n), kind="saw"), hi=1500) * env(n, .01, 1.6), 1.5, .3), .8)
-VOW = {"a": [(730, 1), (1090, .6), (2440, .25)], "e": [(500, 1), (1800, .5), (2500, .3)], "i": [(290, 1), (2200, .4), (3000, .3)], "o": [(480, 1), (850, .6), (2400, .15)], "u": [(320, 1), (800, .4), (2300, .1)]}
-def speak(base, syl, dist=0.):
-    out = []; at = 0.
-    for i, v in enumerate(syl):
-        ln = R.uniform(.13, .22); n = int(ln*SR); f = base * np.linspace(1.08, .92, n) * (1 - .03 * i) * (1 + dist * osc(31, ln)[:n])
-        out.append((at, np.tanh(1.2 * sum(filt(osc(f, kind="saw") + .08 * noise(ln)[:n], a * .85, a * 1.18) * g for a, g in VOW[v])) * np.sin(np.linspace(0, np.pi, n))**.6))
-        out.append((at, .12 * filt(noise(.04), 2000, 6000) * env(int(.04*SR), .002, .02))); at += ln * .92
-    return lay(at + .2, out)
-for i, (b, w) in enumerate([(118, "eiaouei"), (185, "aeiaoea"), (92, "oauieao")]): S[f"voice{i+1}"] = (crush(speak(b, w), 8), .55)
-v = speak(70, "aouoiaeo", .5); S["voice_m"] = (reverb(crush(v + .7 * np.interp(np.arange(len(v)) * .5, np.arange(len(v)), v) + .4 * v[::-1], 6), 1.2, .3), .65)
 # --- döngüler ---
 L = {}
 d = 25; n = int(d*SR)

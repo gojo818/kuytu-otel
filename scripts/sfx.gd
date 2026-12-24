@@ -1,7 +1,7 @@
 extends Node
 ## Ses yöneticisi. Tüm sesler tools/gen_audio.py ile üretildi.
 const LOOPS := ["ambience", "chase", "menu", "generator", "buzz", "breath"]
-const NAMES := ["step1", "step2", "step3", "step4", "mstep1", "mstep2", "heart", "growl", "scream", "jumpscare", "ui", "click", "hit", "drip", "creak", "whisper", "win", "lose", "ring", "dialtick", "handset", "beep", "ding", "stamp", "flash", "doorslam", "knock", "bang", "static", "powerdown", "voice1", "voice2", "voice3", "voice_m"]
+const NAMES := ["step1", "step2", "step3", "step4", "mstep1", "mstep2", "heart", "growl", "scream", "jumpscare", "ui", "click", "hit", "drip", "creak", "whisper", "win", "lose", "ring", "dialtick", "handset", "beep", "ding", "stamp", "flash", "doorslam", "knock", "bang", "static", "powerdown"]
 var lib := {}
 var pool: Array[AudioStreamPlayer] = []
 var tracks := {}  # ad -> [player, hedef ses]
@@ -12,6 +12,7 @@ func _ready() -> void:
 		var s: AudioStreamOggVorbis = load("res://audio/%s.ogg" % n)
 		s.loop = n in LOOPS
 		lib[n] = s
+	add_child(vox)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -53,6 +54,17 @@ func track(n: String, vol: float) -> void:
 		add_child(p)
 		tracks[n] = [p, vol]
 	tracks[n][1] = vol
+
+## Konuşma: aynı anda tek ses; süreyi döndürür
+var vox := AudioStreamPlayer.new()
+func say(key: String, pitch := 1.0, vol := 1.0) -> float:
+	var s: AudioStream = load("res://audio/vo/%s/%s.ogg" % ["tr" if Cfg.lang == "tr" else "en", key])
+	vox.stream = s
+	vox.pitch_scale = pitch
+	vox.volume_db = linear_to_db(vol) + 3
+	vox.play()
+	return s.get_length() / pitch
+func hush() -> void: vox.stop()
 
 func stop_tracks() -> void:
 	for k in tracks: tracks[k][1] = 0.0

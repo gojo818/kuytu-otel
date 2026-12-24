@@ -18,6 +18,9 @@ var test_i := 0
 var big := Label.new()
 var F: Font
 var intro := 9.0
+var fade := 0.0  # oda değiştirirken karartma
+var sub := ["", "", 0.0]  # altyazı: konuşan, söz, kalan süre
+var ask_len := 1.6
 # göz / ses / röntgen durumu
 var light_on := false
 var pupil := 0.0
@@ -73,9 +76,9 @@ func _full(c: Control) -> void:
 func setup(game: Game) -> void:
 	g = game
 	feed.texture = g.feed.get_texture()
-	for e in [["door", "KAPI", "Boşluk"], ["cam", "KAMERA", "1"], ["test", "TESTLER", "2"], ["elev", "ASANSÖR", "3"], ["phone", "TELEFON", "4"]]:
+	for e in [["door", "KAPI", "Boşluk"], ["cam", "KAMERA", "1"], ["test", "TESTLER", "2"], ["elev", "ASANSÖR", "3"], ["phone", "TELEFON", "4"], ["visit", "ODALAR", "5"], ["home", "ODANA DÖN", "6"], ["wave", "EL SALLA", "G"], ["mic", "MİKROFON", "M"]]:
 		var n: String = e[0]
-		var b := mk(bar, e[1] if Cfg.is_touch() else "%s [%s]" % [e[1], e[2]], func() -> void: action(n), 176)
+		var b := mk(bar, e[1] if Cfg.is_touch() else "%s [%s]" % [tr(e[1]), e[2]], func() -> void: action(n), 150)
 		btn[n] = b
 
 func mk(p: Node, t: String, f: Callable, w := 150, h := 58) -> Button:
@@ -92,20 +95,33 @@ func action(n: String) -> void:
 	if n == "door":
 		g.toggle_door()
 		return
+	if n == "wave":
+		g.wave()
+		return
+	if n == "mic":
+		g.phone.voice.muted = not g.phone.voice.muted
+		return
+	if n == "home":
+		if not g.at_home(): g.ask("go", g.my_room)
+		return
+	if n == "visit" and g.order.size() < 2: return
+	if n in ["test", "elev", "phone"] and not g.at_home() and g.me_alive():
+		toast("Bunun için kendi odanda olmalısın")
+		return
 	if n == "elev" and not g.is_op(): return
 	if n == "test" and g.my_tests().is_empty(): return
 	if panel == n: close()
 	else: open(n)
 
 func open(n: String) -> void:
-	if g.scare_t > 0 or (g.power() <= 0 and g.me_alive() and n != "phone"): return
+	if g.scare_t > 0 or (g.power() <= 0 and g.me_alive() and not n in ["phone", "visit"]): return
 	if n != "cam" and not g.me_alive(): return
 	Sfx.play("click")
 	Sfx.play("static", 0.25)
 	panel = n
 	static_t = 0.2
 	if n == "cam": g.set_feed(g.feed_i if g.feed_i in range(g.hotel.cams.size()) else 0)
-	elif n == "elev": g.set_feed(1 if g.phase() in [Game.BOARD, Game.RIDE] else 0)
+	elif n == "elev": g.set_feed(1 if g.phase() in [Game.BOARD, Game.RIDE] or g.opr[0] in [1, 2] else 0)
 	elif n == "test":
 		var mt := g.my_tests()
 		var un := mt.filter(func(i: int) -> bool: return g.marks[i] < 0)
@@ -125,8 +141,12 @@ func _pick_test(i: int) -> void:
 	pupil = 0
 	_sig_state = ""
 
+## Konuşma + altyazı
+func say(key: String, who: String, pitch := 1.0) -> void:
+	sub = [who, Cfg.line(key), Sfx.say(key, pitch) + 0.9]
+
 func toast(t: String, dur := 3.2, c := Color("ffd9a0")) -> void:
-	msgs.append([t, dur, c])
+	msgs.append([tr(t), dur, c])
 	if msgs.size() > 3: msgs.pop_front()
 
 func rect() -> Rect2: return Rect2(size.x / 2 - 520, 72, 1040, size.y - 168)
@@ -136,13 +156,18 @@ func refresh() -> void:
 	var d := get_process_delta_time()
 	intro -= d
 	static_t -= d
+	fade = maxf(0, fade - d * 0.9)
+	sub[2] -= d
+	if g.rig:
+		g.rig.fade.visible = fade > 0
+		g.rig.fade.material_override.albedo_color.a = clampf(fade * 1.6, 0, 1)
 	for m in msgs: m[1] -= d
 	msgs = msgs.filter(func(m: Array) -> bool: return m[1] > 0)
 	var r := rect()
 	if panel == "elev":
 		if not g.is_op(): close()
 		else:
-			var want := 1 if g.phase() in [Game.BOARD, Game.RIDE] else 0
+			var want := 1 if g.phase() in [Game.BOARD, Game.RIDE] or g.opr[0] in [1, 2] else 0
 			if g.feed_i != want:
 				g.set_feed(want)
 				static_t = 0.25
@@ -154,15 +179,22 @@ func refresh() -> void:
 	bar.visible = not ended
 	var al := g.me_alive()
 	btn["door"].visible = al
-	btn["test"].visible = al and not g.my_tests().is_empty()
-	btn["elev"].visible = al and g.is_op()
-	btn["phone"].visible = al
-	var closed: bool = g.pl[Net.my_id][1] == 1
+	var hm := g.at_home()
+	var nr := not g.near_ids().is_empty()
+	btn["test"].visible = al and hm and not g.my_tests().is_empty()
+	btn["elev"].visible = al and hm and g.is_op()
+	btn["phone"].visible = al and hm
+	btn["visit"].visible = al and g.order.size() > 1
+	btn["home"].visible = al and not hm
+	btn["wave"].visible = al and nr and not g.rig
+	btn["mic"].visible = al and nr
+	btn["mic"].modulate = Color("ff8070") if g.phone.voice.muted else Color("80ffa0")
+	var closed: bool = g.pl[g.owner_here()][1] == 1
 	btn["door"].text = ("KAPI: KAPALI" if closed else "KAPI: AÇIK")
 	btn["door"].modulate = Color("80ffa0") if closed else Color("ffb0a0")
-	btn["phone"].modulate = Color("ffe060") if g.phone.state == Phone.RINGING and int(Time.get_ticks_msec() / 200) % 2 else Color.WHITE
+	btn["phone"].modulate = Color("ffe060") if g.phone.state == Phone.RINGING and int(Cfg.ms() / 200) % 2 else Color.WHITE
 	btn["test"].modulate = Color("ffe060") if g.phase() == Game.DESK and g.my_tests().any(func(i: int) -> bool: return g.marks[i] < 0) else Color.WHITE
-	btn["elev"].modulate = Color("ffe060") if g.phase() in [Game.BOARD, Game.RIDE] or (g.phase() == Game.DESK and not g.marks.has(-1)) else Color.WHITE
+	btn["elev"].modulate = Color("ffe060") if g.phase() in [Game.BOARD, Game.RIDE] or g.opr[0] in [1, 2] or (g.phase() == Game.DESK and not g.marks.has(-1)) else Color.WHITE
 	frame.visible = panel != ""
 	feed.visible = panel in ["cam", "elev"] or (panel == "test" and test_i == 0 and g.phase() == Game.DESK)
 	over.visible = panel != ""
@@ -194,6 +226,7 @@ func _controls(r: Rect2) -> void:
 		"test": s += "%d%s%s%d" % [test_i, g.marks, g.my_tests(), g.phase()]
 		"elev": s += "%d%s" % [g.phase(), g.marks.has(-1)]
 		"phone": s += "%d%s" % [g.phone.state, g.phone.voice.muted]
+		"visit": s += "%d%s" % [g.my_loc(), g.order.map(func(i: int) -> Array: return [g.room_at(i), g.pl[i][1]])]
 	if s != _sig_state:
 		_sig_state = s
 		_clear(side)
@@ -201,8 +234,8 @@ func _controls(r: Rect2) -> void:
 		match panel:
 			"cam":
 				for i in g.hotel.cams.size():
-					var n: String = Hotel.CAMS[i] if i < 6 else "ODA %d" % (i - 5)
-					if i == g.my_room + 6: continue
+					var n: String = Hotel.CAMS[i] if i < 6 else tr("ODA %d") % (i - 5)
+					if i == g.my_loc() + 6 and g.me_alive(): continue
 					var b := mk(side, n, func() -> void:
 						Sfx.play("static", 0.4)
 						static_t = 0.18
@@ -230,15 +263,20 @@ func _controls(r: Rect2) -> void:
 					mk(acts, "KOV", func() -> void: g.ask("reject"), 150).modulate = Color("ffb080")
 				mk(acts, "FLAŞ ÇEK [F]", func() -> void: g.ask("flash"), 200).modulate = Color("b0e0ff")
 				mk(acts, "KAPIYI KAPAT [C]", func() -> void: g.ask("edoor"), 230).modulate = Color("ff8070")
+			"visit":
+				for i in g.order.size():
+					if i == g.my_loc(): continue
+					var b := mk(side, "ODANA DÖN" if i == g.my_room else tr("ODA %d") % (i + 1), func() -> void: g.ask("go", i), 206, 58)
+					if i == g.my_room: b.modulate = Color("80ffa0")
 			"phone":
 				match g.phone.state:
 					Phone.RINGING: mk(acts, "AHİZEYİ KALDIR", func() -> void: g.phone.answer(), 260).modulate = Color("80ffa0")
 					Phone.CALLING: mk(acts, "KAPAT", func() -> void: g.phone.hang(), 200)
 					Phone.TALK:
 						for i in Phone.PHRASES.size(): mk(side, Phone.PHRASES[i], func() -> void: g.phone.say(i), 230, 40)
-						mk(acts, "MİKROFON: " + ("KAPALI" if g.phone.voice.muted else "AÇIK"), func() -> void: g.phone.voice.muted = not g.phone.voice.muted, 240)
+						mk(acts, tr("MİKROFON: ") + tr("KAPALI" if g.phone.voice.muted else "AÇIK"), func() -> void: g.phone.voice.muted = not g.phone.voice.muted, 240)
 						mk(acts, "KAPAT", func() -> void: g.phone.hang(), 160).modulate = Color("ff8070")
-	side.visible = panel in ["cam", "test", "phone"]
+	side.visible = panel in ["cam", "test", "phone", "visit"]
 	side.add_theme_constant_override("separation", 5 if panel == "cam" else 8)
 	side.position = Vector2(r.end.x - (242 if panel == "phone" else 220), r.position.y + 12)
 	acts.visible = panel in ["test", "elev", "phone"]
@@ -253,7 +291,14 @@ func _mark(b: int) -> void:
 
 func _ask_voice() -> void:
 	ask_t = 0
-	Sfx.play("voice_m" if g.v[2] & 8 else "voice%d" % (1 + g.v[0] % 3), 0.9, 0.92 + (g.v[0] % 17) * 0.01)
+	var c := clampi(g.v[6], 0, 11)
+	var k := "c%d_a%d" % [c, g.v[0] % 4]
+	var p := 1.0
+	if g.v[2] & 8:  # sahte: ya saçmalar ya da doğru sözü bozuk sesle söyler
+		if (g.v[0] / 19) % 2 == 0: k = "c%d_bad" % c
+		else: p = 0.66
+	say(k, Pix.NAMES[c], p)
+	ask_len = sub[2] - 0.9
 
 func _tests_tick(d: float) -> void:
 	if panel != "test" or g.phase() != Game.DESK: return
@@ -263,7 +308,7 @@ func _tests_tick(d: float) -> void:
 	if test_i == 1:
 		beep_t -= d
 		if beep_t <= 0:
-			var b := _beat(Time.get_ticks_msec() / 1000.0)
+			var b := _beat(Cfg.ms() / 1000.0)
 			beep_t = b
 			if b < 4: Sfx.play("beep", 0.5, 0.8 if g.v[2] & 2 else 1.0)
 
@@ -277,6 +322,7 @@ func _beat(t: float) -> float:
 
 # ---------- çizim ----------
 func txt(c: Control, p: Vector2, s: String, fs := 26, col := INK, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+	if s != "": s = tr(s)
 	c.draw_string_outline(F, p, s, al, w, fs, 6, Color(0, 0, 0, 0.8))
 	c.draw_string(F, p, s, al, w, fs, col)
 
@@ -291,20 +337,34 @@ func _draw_top() -> void:
 		var pts := PackedVector2Array()
 		for k in 10: pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5) * (12.0 if k % 2 == 0 else 5.0))
 		top.draw_colored_polygon(pts, Color("ffc840") if i < g.stars else Color(0.2, 0.2, 0.2, 0.8))
-	txt(top, Vector2(346, 42), "Misafir %d   Anomali %d" % [g.guests, g.kills], 28, Color("d8d8c8"))
+	txt(top, Vector2(346, 42), tr("Misafir %d   Anomali %d") % [g.guests, g.kills], 28, Color("d8d8c8"))
 	if g.me_alive():
 		var x := size.x - 330
 		var p := g.power()
-		txt(top, Vector2(x - 70, 42), "GÜÇ", 28, Color("d8d8c8"))
+		txt(top, Vector2(x - 180, 42), "GÜÇ", 28, Color("d8d8c8"), HORIZONTAL_ALIGNMENT_RIGHT, 152)
 		for k in 12: top.draw_rect(Rect2(x - 20 + k * 17, 21, 13, 22), (Color("7dffa0") if p > 25 else Color("ff5040")) if k < ceili(p / 100 * 12) else Color(0, 0, 0, 0.5))
 	var y := 100.0 if panel == "" else size.y - 118
 	for m in msgs:
 		txt(top, Vector2(0, y), m[0], 32, Color(m[2], clampf(m[1] * 2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		y += 34 if panel == "" else -34
 	var ph := g.phone
-	if ph.state == Phone.RINGING and panel != "phone": txt(top, Vector2(0, 250), "TELEFON ÇALIYOR: %s" % g.pname(ph.from), 38, Color("ffe060"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if ph.state == Phone.RINGING and panel != "phone": txt(top, Vector2(0, 250), tr("TELEFON ÇALIYOR: %s") % g.pname(ph.from), 38, Color("ffe060"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if ph.said_t > 0 and panel != "phone": txt(top, Vector2(0, size.y - 160), "\"%s\"" % ph.said, 34, Color("ffffff"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	if ph.state == Phone.TALK and panel != "phone": txt(top, Vector2(50, 78), "TELEFONDA: " + ", ".join(ph.peers.map(g.pname)), 24, Color("a0ffb8"))
+	if ph.state == Phone.TALK and panel != "phone": txt(top, Vector2(50, 78), tr("TELEFONDA: ") + ", ".join(ph.peers.map(g.pname)), 24, Color("a0ffb8"))
+	var nr := g.near_ids()
+	if not nr.is_empty() and panel == "": txt(top, Vector2(50, 78 if ph.state != Phone.TALK else 104), tr("YANINDA: ") + ", ".join(nr.map(g.pname)) + (" (%s)" % tr("mikrofon kapalı") if ph.voice.muted else ""), 24, Color("ffd9a0"))
+	if sub[2] > 0:
+		var line: String = "%s: %s" % [tr(sub[0]), sub[1]]
+		var fs := 30 if line.length() < 74 else 25
+		var w := F.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 30
+		var y1 := size.y - (208 if panel != "" else 130)
+		var cx: float = size.x / 2 - {"": 0, "test": 118, "cam": 110, "elev": 155}.get(panel, 0)
+		if panel == "test": y1 = rect().position.y + (136 if test_i == 3 else 92)
+		elif panel == "phone": y1 = rect().end.y - 14
+		cx = maxf(cx, w / 2 + 8)
+		top.draw_rect(Rect2(cx - w / 2, y1 - 28, w, 40), Color(0, 0, 0, 0.78))
+		txt(top, Vector2(cx - w / 2, y1), line, fs, Color("fff2d8"), HORIZONTAL_ALIGNMENT_CENTER, w)
+	if fade > 0 and not g.rig: top.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, clampf(fade * 1.6, 0, 1)))
 	if not g.me_alive() and g.scare_t <= 0 and not ended: txt(top, Vector2(size.x - 330, 42), "ÖLDÜN - İZLİYORSUN", 28, Color("ff6050"))
 	if intro > 0 and panel == "" and not ended:
 		var r := Rect2(size.x / 2 - 330, 120, 660, 110 + 36 * g.order.size())
@@ -318,10 +378,10 @@ func _duties(c: Control, p: Vector2) -> void:
 	for i in g.order.size():
 		var id: int = g.order[i]
 		var ts := []
-		for k in 6: if g.assign[k] == id: ts.append(Game.TESTS[k])
-		var t := ", ".join(ts) if ts.size() < 6 else "BÜTÜN TESTLER"
-		if id == g.op: t = "ASANSÖR" + ("" if ts.is_empty() else " + " + t)
-		if not g.alive(id): t = "ÖLÜ"
+		for k in 6: if g.assign[k] == id: ts.append(tr(Game.TESTS[k]))
+		var t := ", ".join(ts) if ts.size() < 6 else tr("BÜTÜN TESTLER")
+		if id == g.op: t = tr("ASANSÖR") + ("" if ts.is_empty() else " + " + t)
+		if not g.alive(id): t = tr("ÖLÜ")
 		var col: Color = Cfg.COLORS[Net.players[id][1]].lightened(0.35) if Net.players.has(id) else Color.GRAY
 		txt(c, p + Vector2(0, i * 36), "%d  %s: %s" % [i + 1, g.pname(id), t], 27 if t.length() < 34 else 22, col)
 
@@ -335,14 +395,15 @@ func _draw_panel() -> void:
 	for y in range(int(r.position.y), int(r.end.y), 4): frame.draw_rect(Rect2(r.position.x, y, r.size.x, 1), Color(0.3, 1, 0.6, 0.035))
 	if panel == "phone": _draw_phone(r)
 	elif panel == "test": _draw_test(r)
+	elif panel == "visit": _draw_visit(r)
 
 func _draw_over() -> void:
 	if panel == "" or g == null: return
 	var r := rect()
 	if panel == "cam":
 		var i := g.feed_i
-		txt(over, r.position + Vector2(28, 48), Hotel.CAMS[i] if i < 6 else "ODA %d - %s" % [i - 5, g.pname(g.order[i - 6])], 36, Color.WHITE)
-		if int(Time.get_ticks_msec() / 600) % 2: over.draw_circle(r.position + Vector2(r.size.x - 262, 36), 8, Color("ff3020"))
+		txt(over, r.position + Vector2(28, 48), Hotel.CAMS[i] if i < 6 else tr("ODA %d - %s") % [i - 5, g.pname(g.order[i - 6])], 36, Color.WHITE)
+		if int(Cfg.ms() / 600) % 2: over.draw_circle(r.position + Vector2(r.size.x - 262, 36), 8, Color("ff3020"))
 	elif panel == "elev": _draw_elev(r)
 
 func _draw_elev(r: Rect2) -> void:
@@ -356,30 +417,32 @@ func _draw_elev(r: Rect2) -> void:
 		var y := p.y + 76 + i * 40
 		var c: Color = [Color("565a52"), Color("50e070"), Color("ff4030")][m + 1]
 		over.draw_circle(Vector2(x + 12, y - 8), 11, c)
-		txt(over, Vector2(x + 34, y), "%s: %s (%d)" % [Game.TESTS[i], ["...", "temiz", "ANOMALİ"][m + 1], g.room_of(g.assign[i])], 26, c.lightened(0.3))
+		txt(over, Vector2(x + 34, y), "%s: %s (%d)" % [tr(Game.TESTS[i]), tr(["...", "temiz", "ANOMALİ"][m + 1]), g.room_of(g.assign[i])], 26, c.lightened(0.3))
 	var y := p.y + 330
 	var s := ""
 	match ph:
 		Game.NO: s = "Misafir bekleniyor..."
 		Game.ARRIVE: s = "Misafir geliyor..."
-		Game.DESK: s = "Sabır: %d sn" % maxi(0, int(g.v[5] - g.v[4]))
+		Game.DESK: s = tr("Sabır: %d sn") % maxi(0, int(g.v[5] - g.v[4]))
 		Game.BOARD: s = "BİNİYOR! Eşikteyken kapıyı\nkapatırsan ezilir."
 		Game.RIDE: s = "YUKARI ÇIKIYOR...\nAnomaliyse FLAŞ çek!"
 		Game.LEAVE: s = "Misafir gidiyor."
-	for l in s.split("\n"):
+	if g.opr[0] == 1: s = "Asansörcü hasta!\nKafasına dikkat et."
+	elif g.opr[0] == 2: s = "ASANSÖRCÜ DÖNÜŞTÜ!\nHEMEN FLAŞ ÇEK!"
+	for l in tr(s).split("\n"):
 		txt(over, Vector2(x, y), l, 24, Color("ffe9c0"))
 		y += 26
-	txt(over, Vector2(x, y + 4), "Flaş: " + ("HAZIR" if g.flash_cd <= 0 else "%d sn" % ceili(g.flash_cd)), 26, Color("b0e0ff") if g.flash_cd <= 0 else Color("707a80"))
+	txt(over, Vector2(x, y + 4), tr("Flaş: ") + (tr("HAZIR") if g.flash_cd <= 0 else tr("%d sn") % ceili(g.flash_cd)), 26, Color("b0e0ff") if g.flash_cd <= 0 else Color("707a80"))
 	if ph == Game.BOARD and g.v[4] >= Game.DOORWAY[0] and g.v[4] <= Game.DOORWAY[1]: txt(over, p + Vector2(0, 120), "EŞİKTE!", 60, Color("ff5040"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 330)
 
 func _draw_test(r: Rect2) -> void:
 	var p := r.position
 	var a := Rect2(p + Vector2(14, 14), Vector2(r.size.x - 250, r.size.y - 92))
-	txt(frame, p + Vector2(28, 48), "TEST: " + Game.TESTS[test_i], 36, Color("ffd070"))
+	txt(frame, p + Vector2(28, 48), "TEST: " + tr(Game.TESTS[test_i]), 36, Color("ffd070"))
 	if g.phase() != Game.DESK:
 		txt(frame, Vector2(a.position.x, a.get_center().y), "Lobide test edilecek misafir yok", 34, Color("6a9a7c"), HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
 		return
-	txt(frame, p + Vector2(a.size.x - 180, 46), "Sabır %d sn" % maxi(0, int(g.v[5] - g.v[4])), 28, Color("ffe9c0"))
+	txt(frame, p + Vector2(a.size.x - 180, 46), tr("Sabır %d sn") % maxi(0, int(g.v[5] - g.v[4])), 28, Color("ffe9c0"))
 	var bad: bool = g.v[2] & (1 << test_i) != 0
 	var vr: int = g.v[0]
 	var c := a.get_center() + Vector2(0, 20)
@@ -390,7 +453,7 @@ func _draw_test(r: Rect2) -> void:
 		3: _t_voice(a, bad, vr)
 		4: _t_heat(c, bad, vr)
 		5: _t_xray(c, bad, vr)
-	if g.marks[test_i] >= 0: txt(frame, Vector2(a.position.x, a.end.y - 8), "KARAR: " + ["TEMİZ", "ANOMALİ"][g.marks[test_i]], 34, [Color("60ff80"), Color("ff5040")][g.marks[test_i]], HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
+	if g.marks[test_i] >= 0: txt(frame, Vector2(a.position.x, a.end.y - 8), tr("KARAR: ") + tr(["TEMİZ", "ANOMALİ"][g.marks[test_i]]), 34, [Color("60ff80"), Color("ff5040")][g.marks[test_i]], HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
 
 func _t_record(a: Rect2) -> void:
 	var h := a.size.y - 76
@@ -401,10 +464,10 @@ func _t_record(a: Rect2) -> void:
 		frame.draw_rect(b, Color("c8bc9c") if i == 0 else Color("76877a"))
 		frame.draw_rect(b, Color("4a3c28") if i == 0 else Color("2c3a30"), false, 6)
 		frame.draw_texture_rect(Pix.tex(g.v[6], 0 if i == 0 else g.v[7]), Rect2(x - w / 2, b.position.y + 8, w, h - 16), false)
-		txt(frame, Vector2(b.position.x, b.end.y + 26), "OTEL KAYDI: " + Pix.NAMES[g.v[6]] if i == 0 else "LOBİDEKİ", 24, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
+		txt(frame, Vector2(b.position.x, b.end.y + 26), tr("OTEL KAYDI: ") + tr(Pix.NAMES[g.v[6]]) if i == 0 else "LOBİDEKİ", 24, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
 
 func _t_pulse(a: Rect2, _bad: bool) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := Cfg.ms() / 1000.0
 	var y0 := a.get_center().y + 10
 	for i in 12: frame.draw_line(Vector2(a.position.x, a.position.y + 50 + i * 30), Vector2(a.end.x, a.position.y + 50 + i * 30), Color(0.2, 0.6, 0.4, 0.16))
 	var pv := Vector2.ZERO
@@ -427,7 +490,7 @@ func _t_pulse(a: Rect2, _bad: bool) -> void:
 		if i > 0: frame.draw_line(pv, n, INK, 4)
 		pv = n
 	var bpm := "0" if flat else ("~%d" % (int(t * 3) * 37 % 160 + 20) if irr else str(int(60 / per)))
-	txt(frame, a.position + Vector2(20, a.size.y - 16), "ATIŞ: %s /dk      normal: 60-95, düzenli" % bpm, 30)
+	txt(frame, a.position + Vector2(20, a.size.y - 16), tr("ATIŞ: %s /dk      normal: 60-95, düzenli") % bpm, 30)
 
 func _pxl(o: Vector2, s: float, x: float, y: float, w: float, h: float, c: Color) -> void: frame.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(w, h) * s), c)
 
@@ -463,17 +526,17 @@ func _t_voice(a: Rect2, bad: bool, vr: int) -> void:
 	for i in n:
 		var u := float(i) / n
 		var h := 5.0
-		if ask_t >= 0 and u < ask_t / 1.6:
+		if ask_t >= 0 and u < ask_t / ask_len:
 			h = 26 + 95 * absf(sin(u * 23 + vr % 9)) * sin(u * PI)
 			if bad: h = 30 + 150 * fposmod(sin(i * 91.7 + vr % 100) * 4375.5, 1.0)
-			h *= 0.85 + 0.2 * randf() if ask_t < 1.8 else 1.0
+			h *= 0.85 + 0.2 * randf() if ask_t < ask_len + 0.2 else 1.0
 		h = roundf(h / 6) * 6
 		var col := INK if h < 130 else Color("ff6050")
 		frame.draw_rect(Rect2(a.position.x + 20 + i * w, y0 - h, w - 3, h), col)
-		var h2 := h if not bad or ask_t < 0 else 30 + 110 * fposmod(sin(i * 37.1) * 953.1, 1.0) * float(u < ask_t / 1.6)
+		var h2 := h if not bad or ask_t < 0 else 30 + 110 * fposmod(sin(i * 37.1) * 953.1, 1.0) * float(u < ask_t / ask_len)
 		frame.draw_rect(Rect2(a.position.x + 20 + i * w, y0, w - 3, h2), col.darkened(0.35))
 	var q: String = ["Adınız nedir?", "Kaç gece kalacaksınız?", "Yolculuk nasıldı?", "Bavulunuzda ne var?"][vr % 4]
-	txt(frame, Vector2(a.position.x, a.position.y + 78), ("\"%s\"" % q) if ask_t >= 0 else "Soru sor ve sesi dinle", 30, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
+	txt(frame, Vector2(a.position.x, a.position.y + 78), ("\"%s\"" % tr(q)) if ask_t >= 0 else "Soru sor ve sesi dinle", 30, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
 	txt(frame, a.position + Vector2(0, a.size.y - 16), "Temiz ses: yumuşak dalga, altı üstüyle aynı", 27, INK, HORIZONTAL_ALIGNMENT_CENTER, a.size.x)
 
 func _t_heat(c: Vector2, bad: bool, vr: int) -> void:
@@ -482,11 +545,11 @@ func _t_heat(c: Vector2, bad: bool, vr: int) -> void:
 	var o := c - Vector2(24, 50) * s
 	var kind := (vr / 13) % 3
 	var ramp := [Color("0a0a30"), Color("2a1a80"), Color("8a20a0"), Color("e04040"), Color("ffa020"), Color("fff080")]
-	var tt := int(Time.get_ticks_msec() / 160)
+	var tt := int(Cfg.ms() / 160)
 	for y in range(0, 100, 2):
 		for x in range(0, 48, 2):
 			var h := 0.06
-			if im.get_pixel(x, y).a > 0 or im.get_pixel(x + 1, y + 1).a > 0:
+			if im.get_pixel(x * 4 / 3, y * 34 / 25).a > 0 or im.get_pixel((x + 1) * 4 / 3, (y + 1) * 34 / 25).a > 0:
 				h = 0.62 + 0.3 * exp(-Vector2((x - 24) / 8.0, (y - 42) / 14.0).length_squared()) + 0.2 * exp(-Vector2((x - 24) / 6.0, (y - 21) / 6.0).length_squared()) - maxf(0, y - 62) * 0.006
 				if bad:
 					match kind:
@@ -511,7 +574,7 @@ func _t_xray(c: Vector2, bad: bool, vr: int) -> void:
 		txt(frame, Vector2(o.x - 40, c.y), "TARA'ya bas", 34, Color("80c0e0"), HORIZONTAL_ALIGNMENT_CENTER, 48 * s + 80)
 		return
 	var im := Pix.tex(g.v[6]).get_image()
-	for y in int(lim): for x in 48: if im.get_pixel(x, y).a > 0 and (x + y) % 2 == 0: _pxl(o, s, x, y, 1, 1, Color("16384c"))
+	for y in int(lim): for x in 48: if im.get_pixel(x * 4 / 3, y * 34 / 25).a > 0 and (x + y) % 2 == 0: _pxl(o, s, x, y, 1, 1, Color("16384c"))
 	var L := func(x0: float, y0: float, x1: float, y1: float, w := 1.6) -> void:
 		var n := int(maxf(absf(x1 - x0), absf(y1 - y0))) + 1
 		for i in n + 1:
@@ -546,6 +609,26 @@ func _t_xray(c: Vector2, bad: bool, vr: int) -> void:
 				for e in [[21, 45, 2, 2], [25, 45, 2, 2], [22, 48, 5, 1]]: if lim > 50: _pxl(o, s, e[0], e[1], e[2], e[3], Color("06121c"))
 	if scan < 1: _pxl(o, s, -4, lim, 56, 1, Color("60ffff"))
 	for i in 4: txt(frame, c + Vector2(-385, -30 + i * 28), ["1 kafatası,", "1 omurga,", "kısa parmaklar,", "karında kemik YOK"][i], 27)
+
+## Kat planı: kim hangi odada, kapılar
+func _draw_visit(r: Rect2) -> void:
+	txt(frame, r.position + Vector2(28, 48), "ODALAR", 36, Color("ffd070"))
+	for i in g.order.size():
+		var b := Rect2(r.position + Vector2(24 + (i % 3) * 258, 72 + (i / 3) * 216), Vector2(246, 202))
+		var id: int = g.order[i]
+		var c: Color = Cfg.COLORS[Net.players[id][1]] if Net.players.has(id) else Color.GRAY
+		frame.draw_rect(b, c.darkened(0.78))
+		frame.draw_rect(b, Color("ffe060") if i == g.my_loc() else c.darkened(0.3), false, 5)
+		txt(frame, b.position + Vector2(12, 30), tr("ODA %d - %s") % [i + 1, g.pname(id)], 26, c.lightened(0.45))
+		var cl: bool = g.pl[id][1] == 1
+		txt(frame, b.position + Vector2(12, 192), "kapı kapalı" if cl else "kapı açık", 24, Color("ff8070") if cl else Color("80ffa0"))
+		var k := 0
+		for q in g.order:
+			if g.room_at(q) != i or not g.alive(q): continue
+			var qc: Color = Cfg.COLORS[Net.players[q][1]] if Net.players.has(q) else Color.GRAY
+			frame.draw_texture_rect_region(Pix.staff(6, qc), Rect2(b.position + Vector2(10 + (k % 3) * 76, 40 + (k / 3) * 58), Vector2(80, 112) * (1.0 if g.in_room(i).size() <= 3 else 0.55)), Rect2(18, 8, 28, 39))
+			k += 1
+	txt(frame, Vector2(r.position.x, r.end.y - 18), "Kapısı açık odalara gidebilirsin. Aynı odada mikrofonla konuşulur.", 25, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 220)
 
 # ---------- çevirmeli kadran ----------
 const STOP := 0.9
@@ -585,7 +668,7 @@ func _draw_phone(r: Rect2) -> void:
 	var s: String = ph.note
 	match ph.state:
 		Phone.IDLE: if s == "": s = "Numarayı tut, durdurucuya kadar çevir ve bırak"
-		Phone.RINGING: s = g.pname(ph.from) + " arıyor!"
+		Phone.RINGING: s = g.pname(ph.from) + tr(" arıyor!")
 	if ph.said_t > 0: s = "\"%s\"" % ph.said
 	txt(frame, Vector2(r.position.x, r.end.y - 84), s, 28, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 240)
 

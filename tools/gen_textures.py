@@ -1,4 +1,4 @@
-"""KUYTU piksel doku üreticisi (numpy + pillow)."""
+"""Piksel doku üreticisi (numpy + pillow)."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw
@@ -62,21 +62,4 @@ save("skin", ramp(fbm(), [(206, 200, 198), (222, 216, 212), (236, 232, 228), (24
 save("flesh", rust(ramp(fbm(), [(84, 78, 80), (112, 104, 102), (138, 130, 124), (160, 152, 142)]), 16))
 a = ramp(fbm(), [(60, 62, 66), (74, 77, 82), (90, 93, 98)]); a[::32] *= .6; save("metal", rust(a, 6))
 save("brass", ramp(np.clip(.5 + .35 * np.sin(Y * .4) + .2 * (fbm() - .5), 0, .99), [(108, 76, 28), (150, 110, 44), (188, 146, 66), (222, 186, 104)]))
-def face(op):
-    im = Image.new("RGB", (32, 32), (214, 206, 188)); d = ImageDraw.Draw(im)
-    px = np.array(im, float) * ramp(fbm(64), [(200,)*3, (225,)*3, (255,)*3])[:32, :32] / 255; im = Image.fromarray(px.astype(np.uint8)); d = ImageDraw.Draw(im)
-    for x in (4, 19): d.ellipse((x, 6, x + 8, 15), fill=(8, 4, 6)); d.point((x + 4, 11), fill=(255, 40, 20)); d.point((x + 5, 11), fill=(255, 120, 60))
-    for x, l in ((6, 8), (9, 5), (22, 10), (25, 4)): d.line((x, 15, x, 15 + l), fill=(30, 10, 12))
-    d.rectangle((15, 15, 16, 18), fill=(60, 40, 36))
-    if op:
-        d.ellipse((5, 17, 26, 31), fill=(24, 2, 4))
-        for x in range(7, 26, 3): d.polygon([(x, 18 + abs(x - 16) // 4), (x + 2, 18 + abs(x - 16) // 4), (x + 1, 23)], fill=(236, 226, 190)); d.polygon([(x, 30 - abs(x - 16) // 4), (x + 2, 30 - abs(x - 16) // 4), (x + 1, 26)], fill=(220, 206, 170))
-    else:
-        d.arc((5, 14, 26, 28), 15, 165, fill=(20, 4, 6), width=2)
-        for x in range(8, 25, 3): d.line((x, 24 - abs(x - 16) // 4, x, 28 - abs(x - 16) // 4), fill=(20, 4, 6))
-    return im
-ic = Image.new("RGB", (48, 48), (12, 10, 18)); d = ImageDraw.Draw(ic)
-for r, c in ((23, (26, 18, 34)), (18, (44, 24, 40)), (14, (74, 28, 36))): d.ellipse((24 - r, 24 - r, 24 + r, 24 + r), fill=c)
-d.ellipse((7, 4, 40, 44), fill=(10, 8, 12)); ic.paste(face(1), (8, 9)); ic.resize((432, 432), 0).save(f"{OUT}/icon.png")
-Image.fromarray(np.zeros((432, 432, 4), np.uint8) + np.array((20, 12, 24, 255), np.uint8)).save(f"{OUT}/icon_bg.png")
-fg = Image.new("RGBA", (432, 432)); fg.paste(ic.crop((7, 5, 41, 45)).resize((238, 280), 0), (97, 76)); fg.save(f"{OUT}/icon_fg.png")
+# uygulama simgesi: tools/gen_chars.py

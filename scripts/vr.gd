@@ -21,7 +21,9 @@ var keys: PanelContainer
 var key_btns: Array[Button] = []
 var edit: LineEdit
 var lower := false
+var hands_moved := false  # deneme kipinde elleri test oynatır
 var _hov: Control
+var fade: MeshInstance3D
 
 func setup(m: Node) -> void:
 	main = m
@@ -29,6 +31,14 @@ func setup(m: Node) -> void:
 	cam.near = 0.04
 	cam.far = 45
 	cam.current = true
+	fade = MeshInstance3D.new()
+	var fm := QuadMesh.new()
+	fm.size = Vector2(3, 3)
+	fade.mesh = fm
+	fade.material_override = _flat(Color.BLACK, 100)
+	fade.position.z = -0.3
+	fade.visible = false
+	cam.add_child(fade)
 	uivp.size = Vector2i(PX)
 	uivp.transparent_bg = true
 	uivp.disable_3d = true
@@ -49,7 +59,7 @@ func setup(m: Node) -> void:
 		c.pose = "aim"
 		add_child(c)
 		hands.append(c)
-		_glove(c, i == 0)
+		glove(c, i == 0)
 		c.button_pressed.connect(func(n: String) -> void: press(i, n))
 		c.button_released.connect(func(n: String) -> void: if n == "trigger_click": release(i))
 		var ray := MeshInstance3D.new()
@@ -77,7 +87,7 @@ func _flat(c: Color, pr: int) -> StandardMaterial3D:
 	return s
 
 ## Belboy eldiveni: avuç, dört parmak (işaret parmağı uzanmış), başparmak, kırmızı kol ağzı
-func _glove(p: Node3D, left: bool) -> void:
+static func glove(p: Node3D, left: bool) -> void:
 	var n := Sculpt.pivot(p, Vector3(0, -0.02, 0.05))
 	var k := 1.0 if left else -1.0
 	var w := Sculpt.mat("cloth", Color("e6e0d0"))

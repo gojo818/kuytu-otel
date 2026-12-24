@@ -17,6 +17,6 @@ sed -i "s|^\[resource\]|[resource]\nexport/android/android_sdk_path = \"$SDK\"\n
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KEYSTORE GODOT_ANDROID_KEYSTORE_RELEASE_USER=kuytu GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYPASS
 G=${GODOT:-godot}
 $G --headless --import >/dev/null 2>&1 || true
-$G --headless --export-release Android build/KUYTU.apk
-$G --headless --export-release Windows build/KUYTU.exe
+$G --headless --export-release Android build/DontLetThemUp.apk
+$G --headless --export-release Windows build/DontLetThemUp.exe
 ls -la build

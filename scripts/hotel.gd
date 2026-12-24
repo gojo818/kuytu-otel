@@ -83,9 +83,9 @@ func picture(par: Node3D, p: Vector3, ry: float, who: int, w := 0.55) -> void:
 	var s := Sprite3D.new()
 	var at := AtlasTexture.new()
 	at.atlas = Pix.tex(who)
-	at.region = Rect2(10, 4, 28, 38)
+	at.region = Rect2(16, 8, 32, 43)
 	s.texture = at
-	s.pixel_size = w * 1.14 / 38
+	s.pixel_size = w * 1.14 / 43
 	s.position.z = 0.036
 	s.shaded = true
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -125,7 +125,7 @@ func _lobby() -> void:
 	gate = Sculpt.pivot(r, Vector3(-1.2, 0, -4.6))
 	door_leaf(gate, Vector3(-0.9, 0, 0), 0.9, 2.5)
 	door_leaf(gate, Vector3(0.9, 0, 0), 0.9, 2.5).rotation.y = PI
-	text(r, "KUYTU OTEL", Vector3(-1.2, 2.95, -4.5), 110, Color("e8b850"))
+	text(r, "GRAND HOTEL", Vector3(-1.2, 2.95, -4.5), 110, Color("e8b850"))
 	# resepsiyon
 	Sculpt.box(r, Sculpt.mat("panel", Color("a88070")), Vector3(2.6, 1.05, 0.6), Vector3(-1.2, 0.52, 2.2), 0.8, 0.04)
 	Sculpt.box(r, Sculpt.mat("marble", Color("9a9088")), Vector3(2.8, 0.08, 0.8), Vector3(-1.2, 1.08, 2.2), 0.6, 0.02)
@@ -168,7 +168,7 @@ func _lobby() -> void:
 	flash = Sculpt.omni(self, Vector3(6.2, 2.2, 0.5), Color("f0f6ff"), 9, 0)
 	text(r, "ASANSÖR", Vector3(4.1, 2.62, 0.5), 60, Color("e8b850"), -PI / 2)
 	_cam(Vector3(-2.7, 2.75, 3.9), Vector3(0.1, 0.75, -0.6), 64)
-	_cam(Vector3(6.4, 2.3, -0.3), Vector3(4.2, 1.0, 0.75), 78)
+	_cam(Vector3(6.45, 2.25, -0.35), Vector3(5.52, 1.74, 0.17), 62)
 
 func _corridor(o: Vector3, nums: Array) -> void:
 	var r := Sculpt.pivot(self, o)
@@ -182,7 +182,7 @@ func _corridor(o: Vector3, nums: Array) -> void:
 	for i in 3:
 		var dn := Sculpt.pivot(r, Vector3(-1.42, 0, 3.0 - i * 3.6))
 		dn.rotation.y = PI / 2
-		door_leaf(dn, Vector3(-0.5, 0, 0), 1.0, 2.1, "ODA %d" % nums[i])
+		door_leaf(dn, Vector3(-0.5, 0, 0), 1.0, 2.1, tr("ODA %d") % nums[i])
 		picture(r, Vector3(1.42, 1.7, 2.0 - i * 3.6), -PI / 2, (nums[i] * 3) % 12, 0.45)
 		flick.append(lamp(r, Vector3(0, 2.7, 3.2 - i * 4.4), Color("ffcf8c"), 5.0, 1.5 if i < 2 else 0.7))
 	Sculpt.box(r, Sculpt.mat("wood"), Vector3(0.4, 0.75, 1.0), Vector3(1.22, 0.37, -3.4), 0, 0.03)
@@ -245,7 +245,7 @@ func _room(i: int, col: Color) -> void:
 	floors(r, -4.4, -3, -2.5, 3, h, "carpet", Color("8a8a8a"))
 	wall(r, Vector3(-4.3, 0, 3), Vector3(-4.3, 0, -3), h, "wallpaper", Color("5c6a5e"))
 	var cl := Sculpt.omni(r, Vector3(-3.6, 2.2, 0.6), Color("a8c0a8"), 3.6, 1.1)
-	var door := door_leaf(r, Vector3(-2.5, 0, 0.13), 1.0, 2.13, "ODA %d" % (i + 1))
+	var door := door_leaf(r, Vector3(-2.5, 0, 0.13), 1.0, 2.13, tr("ODA %d") % (i + 1))
 	# masa
 	for x in [-1.35, 1.35]:
 		for z in [-1.15, -0.5]: Sculpt.loft(r, Sculpt.mat("wood"), [[0, 0.03, 0.03], [0.1, 0.045, 0.045], [0.4, 0.035, 0.035], [0.72, 0.05, 0.05]], Vector3(x, 0, z), 6)
@@ -309,7 +309,7 @@ func _room(i: int, col: Color) -> void:
 	Sculpt.box(r, Sculpt.mat("cloth", Color("d8d4c4")), Vector3(0.7, 0.14, 0.4), Vector3(1.8, 0.62, 2.15), 0, 0.06)
 	Sculpt.box(r, Sculpt.mat("panel", Color("a08878")), Vector3(0.6, 2.0, 1.1), Vector3(2.15, 1.0, -1.2), 0, 0.03)
 	# asansör kolu paneli
-	rooms.append({"root": r, "door": door, "lamp": lp, "ceil": ce, "corr": cl, "screen": scr, "btn": btn, "hs": hs, "closed": false, "actor": null, "calls": ph})
+	rooms.append({"root": r, "door": door, "lamp": lp, "ceil": ce, "corr": cl, "screen": scr, "btn": btn, "hs": hs, "closed": false, "calls": ph})
 	_cam(room_pos(i) + Vector3(2.2, 2.55, 2.3), room_pos(i) + Vector3(-0.9, 0.85, -0.7), 78)
 
 func set_door(i: int, closed: bool, instant := false) -> void:

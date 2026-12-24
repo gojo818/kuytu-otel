@@ -1,6 +1,7 @@
 extends Node
 ## Menü, oda ekranı, ayarlar ve maç geçişleri
-var view := SubViewportContainer.new()
+var view := TextureRect.new()
+var back := ColorRect.new()
 var vp := SubViewport.new()
 var ui := CanvasLayer.new()
 var root := Control.new()
@@ -26,19 +27,29 @@ var world: Node  # 3B sahnenin ekleneceği yer
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	post.shader = load("res://shaders/pixel.gdshader")
-	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.stretch = true
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_SCALE
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	view.material = post
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vp.audio_listener_enable_3d = true
 	vp.positional_shadow_atlas_size = 1024
-	view.add_child(vp)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	world = vp
 	_init_vr()
 	if rig: rig.uivp.add_child(root)
 	else:
-		add_child(view)
+		add_child(vp)
+		view.texture = vp.get_texture()
+		var bl := CanvasLayer.new()
+		bl.layer = 0
+		add_child(bl)
+		back.color = Color.BLACK
+		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bl.add_child(back)
+		bl.add_child(view)
+		root.resized.connect(_apply_view)
 		add_child(ui)
 		ui.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -87,7 +98,15 @@ func _apply_view() -> void:
 			e.ambient_light_energy = 0.24
 			e.tonemap_exposure = 0.3 + 0.5 * Cfg.bright
 		return
-	view.stretch_shrink = Cfg.shrink
+	# çevre 644 satırla çizilir; "788x644" seçilirse yanlarda siyah şerit kalır
+	var s := root.size
+	if s.x < 1 or s.y < 1: return
+	var h: int = [644, 644, 360, 240][Cfg.res]
+	var w := 788 if Cfg.res == 1 else int(h * s.x / s.y)
+	vp.size = Vector2i(w, h)
+	var k := minf(s.x / w, s.y / h)
+	view.size = Vector2(w, h) * k if Cfg.res == 1 else s
+	view.position = (s - view.size) / 2
 	post.set_shader_parameter("bright", Cfg.bright)
 
 # ---------- arayüz yardımcıları ----------
@@ -181,7 +200,7 @@ func _menu(err := "") -> void:
 	Sfx.stop_tracks()
 	Sfx.track("menu", 0.6)
 	var v := _open("menu")
-	_lbl(v, "KUYTU OTEL", 92, Color("ff4a34"))
+	_lbl(v, "DON'T LET THEM UP", 84, Color("ff4a34"))
 	_lbl(v, "Her misafir göründüğü kişi değildir.", 24, Color("a89a88"))
 	var r := _row(v)
 	var nm := _edit(r, Cfg.player_name, "Adın", 14, 270)
@@ -209,6 +228,16 @@ func _menu(err := "") -> void:
 	var r2 := _row(v)
 	_btn(r2, "NASIL OYNANIR", _help, 250)
 	_btn(r2, "AYAR", _settings, 120)
+	var r3 := _row(v)
+	for k in Cfg.LANGS:
+		var lb := _btn(r3, Cfg.LANGS[k], func() -> void:
+			Cfg.lang = k
+			Cfg.save()
+			_menu.call_deferred(err), 118)
+		lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		lb.add_theme_font_size_override("font_size", 26)
+		lb.custom_minimum_size.y = 44
+		if k == Cfg.lang: lb.modulate = Color("ffd060")
 	if err != "":
 		var l := _lbl(v, err, 22, Color("ffb060"))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -289,19 +318,22 @@ func _lobby() -> void:
 func _fill_lobby() -> void:
 	if lobby_box == null: return
 	for c in lobby_box.get_children(): c.queue_free()
-	_lbl(lobby_box, "OYUNCULAR  %d/%d" % [Net.players.size(), Net.MAX_PLAYERS], 22, Color("a89a88"))
+	_lbl(lobby_box, tr("OYUNCULAR  %d/%d") % [Net.players.size(), Net.MAX_PLAYERS], 22, Color("a89a88"))
 	for id in Net.players:
-		_lbl(lobby_box, "%s%s" % [Net.players[id][0], "  (kurucu)" if id == Net.host_id else ""], 26, Cfg.COLORS[Net.players[id][1]].lightened(0.25))
+		_lbl(lobby_box, "%s%s" % [Net.players[id][0], tr("  (kurucu)") if id == Net.host_id else ""], 26, Cfg.COLORS[Net.players[id][1]].lightened(0.25)).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
 func _help() -> void:
 	var v := _open("help")
 	_lbl(v, "NASIL OYNANIR", 40)
-	var t := "Gece vardiyasındasınız. Herkes kendi odasında oturur, sabah 06:00'ya kadar dayanır.\n\nLobiye gelen her misafir 6 testten geçer. Testler oyunculara gecenin başında dağıtılır.\n3+ kişide birine 0 test düşer: o kişi ASANSÖRÜ yönetir ve kimin bineceğini seçer.\n\nTek testte bile anomali çıkarsa misafir sahtedir. Asansörde gerçek yüzü ortaya çıkar:\nkamerayla FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. Masumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali koridorlardan kapına gelir. Tıkırtıyı duyunca KAPIYI kapat,\nama kapalı kapı elektriğini bitirir. Kameralardan nerede olduğunu izle.\n\nTELEFON: kadrandan oda numarasını çevirip arkadaşınla sesli konuş. 0 herkesi arar.\n\n"
-	if Cfg.vr: t += "Tetik: işaretlediğini kullan   A/X: kapı   B/Y: geri   Yan tuş: flaş   Çubuk: dön, basınca ortala"
-	elif Cfg.is_touch(): t += "Sürükle: etrafa bak   Dokun: masadaki cihazlar ya da alttaki düğmeler"
-	else: t += "Fare kenarda/sürükle: bak   Boşluk: kapı   1-4: cihazlar   F: flaş   C: asansör kapısı"
-	_lbl(v, t, 20)
-	_btn(v, "GERİ", _menu)
+	var t := "Gece vardiyasındasınız. Herkes kendi odasında oturur, sabah 06:00'ya kadar dayanır.\n\nLobiye gelen her misafir 6 testten geçer. Testler oyunculara gecenin başında dağıtılır.\n3+ kişide birine 0 test düşer: o kişi ASANSÖRÜ yönetir ve kimin bineceğini seçer.\n\nTek testte bile anomali çıkarsa misafir sahtedir. Asansörde gerçek yüzü ortaya çıkar:\nkamerayla FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. Masumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali koridorlardan kapına gelir. Tıkırtıyı duyunca KAPIYI kapat,\nama kapalı kapı elektriğini bitirir. Kameralardan nerede olduğunu izle.\n\nTELEFON: kadrandan oda numarasını çevirip arkadaşınla sesli konuş. 0 herkesi arar.\nODALAR: kapısı açık arkadaşının odasına git, yüz yüze konuş. Ama işin kendi odanda kalır!\nASANSÖRCÜ: gece hastalanabilir. Kafası açılınca hemen FLAŞ ÇEK."
+	t = tr(t) + "\n\n"
+	if Cfg.vr: t += tr("Tetik: işaretlediğini kullan   A/X: kapı   B/Y: geri   Yan tuş: flaş   Çubuk: dön, basınca ortala")
+	elif Cfg.is_touch(): t += tr("Sürükle: etrafa bak   Dokun: masadaki cihazlar ya da alttaki düğmeler")
+	else: t += tr("Fare kenarda/sürükle: bak   Boşluk: kapı   1-4: cihazlar   5: odalar   6: odana dön   G: el salla   M: mikrofon   F: flaş   C: asansör kapısı")
+	var l := _lbl(v, t, 20)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 1140
+	_btn(v, "GERİ", _menu).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func _slider(p: Node, t: String, a: float, b: float, val: float, f: Callable) -> void:
 	var r := _row(p)
@@ -327,12 +359,11 @@ func _setting_rows(v: Node) -> void:
 		Cfg.save()
 		_apply_view())
 	if Cfg.vr: return
-	var names := {2: "360p", 3: "240p", 4: "180p"}
-	var b := _btn(v, "Piksel: " + names[Cfg.shrink], func() -> void:
-		Cfg.shrink = 2 + (Cfg.shrink - 1) % 3
+	var b := _btn(v, tr("Çevre çözünürlüğü: ") + Cfg.RES[Cfg.res], func() -> void:
+		Cfg.res = (Cfg.res + 1) % Cfg.RES.size()
 		Cfg.save()
 		_apply_view())
-	b.pressed.connect(func() -> void: b.text = "Piksel: " + names[Cfg.shrink])
+	b.pressed.connect(func() -> void: b.text = tr("Çevre çözünürlüğü: ") + Cfg.RES[Cfg.res])
 
 func _settings() -> void:
 	var v := _open("settings")
@@ -420,14 +451,14 @@ func _finish(r: int) -> void:
 	hud.close()
 	hud.ended = true
 	if is_instance_valid(pause_box): _pause()
-	hud.big.text = {1: "SABAH OLDU. HAYATTASINIZ!", 2: "OTEL ARTIK KUYTU'NUN", 3: "OTEL KAPATILDI. KOVULDUNUZ."}[r]
+	hud.big.text = {1: "SABAH OLDU. HAYATTASINIZ!", 2: "OTEL ARTIK ONLARIN", 3: "OTEL KAPATILDI. KOVULDUNUZ."}[r]
 	hud.big.modulate = Color("80ffa0") if r == 1 else Color("ff5040")
 	var v := VBoxContainer.new()
 	hud.add_child(v)
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	v.add_theme_constant_override("separation", 12)
-	var l := _lbl(v, "Saat 0%d:00   Misafir %d   Yok edilen anomali %d   Hayatta %d/%d" % [mini(6, game.hour()), game.guests, game.kills, game.alive_ids().size(), game.order.size()], 28)
+	var l := _lbl(v, tr("Saat 0%d:00   Misafir %d   Yok edilen anomali %d   Hayatta %d/%d") % [mini(6, game.hour()), game.guests, game.kills, game.alive_ids().size(), game.order.size()], 28)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if Net.mode == "solo":
 		_btn(v, "TEKRAR DENE", func() -> void: Net.start_solo.call_deferred())
@@ -486,6 +517,10 @@ func _input(e: InputEvent) -> void:
 			KEY_2: hud.action("test")
 			KEY_3: hud.action("elev")
 			KEY_4: hud.action("phone")
+			KEY_5: hud.action("visit")
+			KEY_6: hud.action("home")
+			KEY_G: if not game.near_ids().is_empty(): hud.action("wave")
+			KEY_M: hud.action("mic")
 			KEY_F: if hud.panel == "elev": game.ask("flash")
 			KEY_C: if hud.panel == "elev": game.ask("edoor")
 
@@ -496,7 +531,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.pressed: drag = 0
 		elif drag >= 0:
 			if drag < 14:
-				var t := game.pick(e.position / root.size)
+				var t := game.pick((e.position - view.position) / view.size)
 				if t != "": hud.action(t)
 			drag = -1
 	elif e is InputEventMouseMotion and drag >= 0:
@@ -516,7 +551,7 @@ func _process(d: float) -> void:
 			if my > 0.1 and my < 0.88: k = clampf((0.2 - mx) / 0.2, 0, 1) - clampf((mx - 0.8) / 0.2, 0, 1)
 			game.look(Vector2(-k * d * 700, 0))
 	elif bg:
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := Cfg.ms() / 1000.0
 		bg_cam.rotation.y = 0.06 + sin(t * 0.3) * 0.02
 		var on := sin(t * 7.0) + sin(t * 17.3) + sin(t * 3.1) > -1.3
 		bg_lamp.light_energy = 2.6 if on else 0.2

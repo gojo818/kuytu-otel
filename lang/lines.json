@@ -1,0 +1,512 @@
+{
+"c0_hi": [
+"İyi akşamlar. Rezervasyonum vardı, biraz acelem var.",
+"Good evening. I have a reservation, and I'm in a bit of a hurry.",
+"Guten Abend. Ich habe reserviert und bin etwas in Eile.",
+"Buenas noches. Tengo una reserva y algo de prisa."
+],
+"c0_a0": [
+"Adım Kemal. Kartvizitimi vereyim.",
+"The name is Kemal. Here, take my card.",
+"Mein Name ist Kemal. Hier, meine Karte.",
+"Me llamo Kemal. Tome mi tarjeta."
+],
+"c0_a1": [
+"Sadece bir gece. Sabah toplantım var.",
+"Just one night. I have a meeting in the morning.",
+"Nur eine Nacht. Morgen früh habe ich ein Meeting.",
+"Solo una noche. Tengo una reunión por la mañana."
+],
+"c0_a2": [
+"Yol berbattı. Sisten hiçbir şey görünmüyordu.",
+"The drive was awful. I couldn't see a thing in that fog.",
+"Die Fahrt war furchtbar. Im Nebel sah man nichts.",
+"El viaje fue horrible. No se veía nada con la niebla."
+],
+"c0_a3": [
+"Evraklar, bir takım elbise. Neden sordunuz?",
+"Paperwork and a spare suit. Why do you ask?",
+"Unterlagen und ein Anzug. Warum fragen Sie?",
+"Papeles y un traje. ¿Por qué lo pregunta?"
+],
+"c0_bad": [
+"Adım... Benim adım... Bu yüzün sahibinin adı neydi?",
+"My name... My name is... What was the owner of this face called?",
+"Mein Name... Wie hieß noch der Besitzer dieses Gesichts?",
+"Mi nombre... ¿Cómo se llamaba el dueño de esta cara?"
+],
+"c1_hi": [
+"Selam! Vay canına, burası tam bir perili köşk!",
+"Hi there! Wow, this place looks properly haunted!",
+"Hallo! Wow, das ist ja ein richtiges Spukhaus!",
+"¡Hola! ¡Vaya, esto parece una casa encantada!"
+],
+"c1_a0": [
+"Ben Tolga. Selfie çekebilir miyiz?",
+"I'm Tolga. Can we take a selfie?",
+"Ich bin Tolga. Machen wir ein Selfie?",
+"Soy Tolga. ¿Nos hacemos un selfi?"
+],
+"c1_a1": [
+"Üç gece, belki dört. Hava güzel olursa tabii.",
+"Three nights, maybe four. If the weather's nice.",
+"Drei Nächte, vielleicht vier. Wenn das Wetter mitspielt.",
+"Tres noches, quizá cuatro. Si hace buen tiempo."
+],
+"c1_a2": [
+"Harikaydı! Yolda tam yüz fotoğraf çektim.",
+"It was great! I took a hundred pictures on the way.",
+"Super! Ich habe unterwegs hundert Fotos gemacht.",
+"¡Genial! Hice cien fotos por el camino."
+],
+"c1_a3": [
+"Güneş kremi ve terlik. Ama galiba yanlış yere geldim.",
+"Sunscreen and flip-flops. I think I came to the wrong place.",
+"Sonnencreme und Badelatschen. Falscher Ort, glaube ich.",
+"Crema solar y chanclas. Creo que me equivoqué de sitio."
+],
+"c1_bad": [
+"Bir fotoğraf çekelim. Derinin altını da göreyim.",
+"Let's take a picture. I want to see what's under your skin.",
+"Machen wir ein Foto. Ich will unter deine Haut sehen.",
+"Hagamos una foto. Quiero ver debajo de tu piel."
+],
+"c2_hi": [
+"Ah evladım, ayaklarım koptu. Bir odanız var mı?",
+"Oh dear, my feet are killing me. Do you have a room?",
+"Ach Kindchen, meine Füße! Haben Sie ein Zimmer?",
+"Ay hijo, qué dolor de pies. ¿Tiene una habitación?"
+],
+"c2_a0": [
+"Nermin ben. Herkes Nermin teyze der.",
+"I'm Nermin. Everyone calls me Auntie Nermin.",
+"Ich bin Nermin. Alle sagen Tante Nermin.",
+"Soy Nermin. Todos me llaman tía Nermin."
+],
+"c2_a1": [
+"İki gece kalırım yavrum, torunum gelip alacak.",
+"Two nights, sweetheart. My grandson will pick me up.",
+"Zwei Nächte, mein Schatz. Mein Enkel holt mich ab.",
+"Dos noches, cielo. Mi nieto vendrá a buscarme."
+],
+"c2_a2": [
+"Otobüs çok sarstı evladım. Tansiyonum çıktı.",
+"The bus shook me to pieces, dear. My blood pressure!",
+"Der Bus hat so gerüttelt, Kindchen. Mein Blutdruck!",
+"El autobús me dejó molida, hijo. ¡La tensión!"
+],
+"c2_a3": [
+"Yün, şiş, bir de sana kurabiye getirdim.",
+"Wool, needles, and some cookies I baked for you.",
+"Wolle, Nadeln und Kekse für dich.",
+"Lana, agujas y unas galletas para ti."
+],
+"c2_bad": [
+"Torunum... Torunum çok lezzetliydi evladım.",
+"My grandson... My grandson was so delicious, dear.",
+"Mein Enkel... Mein Enkel war so köstlich, Kindchen.",
+"Mi nieto... Mi nieto estaba delicioso, hijo."
+],
+"c3_hi": [
+"Mutfak nerede? Yeni aşçı benim.",
+"Where's the kitchen? I'm the new cook.",
+"Wo ist die Küche? Ich bin der neue Koch.",
+"¿Dónde está la cocina? Soy el nuevo cocinero."
+],
+"c3_a0": [
+"Hamdi usta derler bana.",
+"They call me Chef Hamdi.",
+"Man nennt mich Meister Hamdi.",
+"Me llaman el maestro Hamdi."
+],
+"c3_a1": [
+"Bütün kış buradayım. Etler bitene kadar.",
+"I'm here all winter. Until the meat runs out.",
+"Den ganzen Winter. Bis das Fleisch alle ist.",
+"Todo el invierno. Hasta que se acabe la carne."
+],
+"c3_a2": [
+"Yolda bir geyik çarptı. Önlük ondan böyle.",
+"I hit a deer on the road. That's why the apron looks like this.",
+"Ein Reh lief mir vors Auto. Daher die Schürze.",
+"Atropellé un ciervo. Por eso el delantal está así."
+],
+"c3_a3": [
+"Bıçaklarım. Kendi bıçağım olmadan çalışmam.",
+"My knives. I never work without my own knives.",
+"Meine Messer. Ohne die arbeite ich nicht.",
+"Mis cuchillos. No trabajo sin ellos."
+],
+"c3_bad": [
+"Bugünün menüsünde sen varsın. Az pişmiş.",
+"Today's special is you. Served rare.",
+"Heute stehst du auf der Karte. Blutig.",
+"El plato del día eres tú. Poco hecho."
+],
+"c4_hi": [
+"Hey hey hey! Doğum günü partisi burada mı?",
+"Hey hey hey! Is this where the birthday party is?",
+"Hey hey hey! Ist hier die Geburtstagsfeier?",
+"¡Hey hey hey! ¿Es aquí la fiesta de cumpleaños?"
+],
+"c4_a0": [
+"Ponpon! Ama annem bana Selim der.",
+"Pompom! But my mother calls me Selim.",
+"Pompom! Aber meine Mutter nennt mich Selim.",
+"¡Pompón! Pero mi madre me llama Selim."
+],
+"c4_a1": [
+"Bir gece. Sirk yarın yola çıkıyor.",
+"One night. The circus leaves tomorrow.",
+"Eine Nacht. Der Zirkus zieht morgen weiter.",
+"Una noche. El circo se va mañana."
+],
+"c4_a2": [
+"Küçücük bir arabada on iki kişiydik.",
+"There were twelve of us in one tiny car.",
+"Wir waren zu zwölft in einem winzigen Auto.",
+"Íbamos doce en un coche diminuto."
+],
+"c4_a3": [
+"Balon, burun ve yedek ayakkabı.",
+"Balloons, a nose, and spare shoes.",
+"Ballons, eine Nase und Ersatzschuhe.",
+"Globos, una nariz y zapatos de repuesto."
+],
+"c4_bad": [
+"Balonun içinde ne var biliyor musun? Son nefesi.",
+"Do you know what's in the balloon? His last breath.",
+"Weißt du, was im Ballon ist? Sein letzter Atemzug.",
+"¿Sabes qué hay en el globo? Su último aliento."
+],
+"c5_hi": [
+"Selam. Burada internet var mı?",
+"Hey. Do you guys have Wi-Fi here?",
+"Hi. Gibt's hier WLAN?",
+"Hola. ¿Hay wifi aquí?"
+],
+"c5_a0": [
+"Ben Deniz. Sınavdan kaçıyorum, kimseye söyleme.",
+"I'm Deniz. I'm skipping an exam, don't tell anyone.",
+"Ich bin Deniz. Ich schwänze eine Prüfung, psst.",
+"Soy Deniz. Me escapo de un examen, no lo cuentes."
+],
+"c5_a1": [
+"Param bitene kadar. Yani bir gece.",
+"Until my money runs out. So, one night.",
+"Bis das Geld alle ist. Also eine Nacht.",
+"Hasta que se me acabe el dinero. O sea, una noche."
+],
+"c5_a2": [
+"Otostopla geldim. Şoför hiç konuşmadı, biraz garipti.",
+"I hitchhiked. The driver never said a word. Kinda weird.",
+"Per Anhalter. Der Fahrer sagte kein Wort. Komisch.",
+"Hice autostop. El conductor no dijo nada. Raro."
+],
+"c5_a3": [
+"Kitap, şarj aleti, iki çorap.",
+"Books, a charger, two socks.",
+"Bücher, Ladegerät, zwei Socken.",
+"Libros, un cargador y dos calcetines."
+],
+"c5_bad": [
+"Kulaklıktan bana seslerini dinletiyorlar. Hepsi senin adını söylüyor.",
+"I can hear them in my headphones. They're all saying your name.",
+"Ich höre sie im Kopfhörer. Alle sagen deinen Namen.",
+"Los oigo en los cascos. Todos dicen tu nombre."
+],
+"c6_hi": [
+"İyi geceler. Beni çağıran siz miydiniz?",
+"Good evening. Was it you who called me?",
+"Guten Abend. Haben Sie mich gerufen?",
+"Buenas noches. ¿Me ha llamado usted?"
+],
+"c6_a0": [
+"Doktor Arif. Nöbetten geliyorum.",
+"Doctor Arif. I just finished my shift.",
+"Doktor Arif. Ich komme vom Dienst.",
+"Doctor Arif. Vengo de guardia."
+],
+"c6_a1": [
+"Bir gece. Uyursam belki iki.",
+"One night. Two, if I manage to sleep.",
+"Eine Nacht. Zwei, wenn ich schlafen kann.",
+"Una noche. Dos, si consigo dormir."
+],
+"c6_a2": [
+"Yorucuydu. Ellerim hâlâ titriyor.",
+"Exhausting. My hands are still shaking.",
+"Anstrengend. Meine Hände zittern noch.",
+"Agotador. Todavía me tiemblan las manos."
+],
+"c6_a3": [
+"Stetoskop, reçeteler, bir de sakinleştirici.",
+"A stethoscope, prescriptions, and a sedative.",
+"Stethoskop, Rezepte und ein Beruhigungsmittel.",
+"Un estetoscopio, recetas y un sedante."
+],
+"c6_bad": [
+"Hastam masada uyandı. Şimdi onun içindeyim.",
+"The patient woke up on the table. Now I'm inside him.",
+"Der Patient ist aufgewacht. Jetzt stecke ich in ihm.",
+"El paciente despertó. Ahora estoy dentro de él."
+],
+"c7_hi": [
+"Huzur sizinle olsun. Bir gece sığınabilir miyim?",
+"Peace be with you. May I take shelter for the night?",
+"Friede sei mit euch. Darf ich hier Zuflucht suchen?",
+"La paz sea contigo. ¿Puedo refugiarme esta noche?"
+],
+"c7_a0": [
+"Benim adım Rahibe Meryem.",
+"My name is Sister Miriam.",
+"Schwester Miriam.",
+"Hermana Miriam."
+],
+"c7_a1": [
+"Fırtına dinene kadar, evladım.",
+"Until the storm passes, my child.",
+"Bis der Sturm vorüber ist, mein Kind.",
+"Hasta que pase la tormenta, hijo mío."
+],
+"c7_a2": [
+"Karanlıktı. Mumum hiç sönmedi, şükür.",
+"It was dark. My candle never went out, thankfully.",
+"Es war dunkel. Meine Kerze erlosch zum Glück nie.",
+"Estaba oscuro. Por suerte mi vela no se apagó."
+],
+"c7_a3": [
+"Bir kitap ve biraz ekmek.",
+"A book and some bread.",
+"Ein Buch und etwas Brot.",
+"Un libro y algo de pan."
+],
+"c7_bad": [
+"Dua ettim. Bana aşağıdan cevap verdiler.",
+"I prayed. Something answered me from below.",
+"Ich habe gebetet. Von unten kam eine Antwort.",
+"Recé. Algo me respondió desde abajo."
+],
+"c8_hi": [
+"Bu binada hastalık kokusu var.",
+"I smell sickness in this building.",
+"In diesem Haus riecht es nach Krankheit.",
+"Huelo la enfermedad en este edificio."
+],
+"c8_a0": [
+"Adımın önemi yok. Maskeli baloya geldim.",
+"My name doesn't matter. I'm here for the masquerade.",
+"Mein Name ist unwichtig. Ich bin wegen des Maskenballs hier.",
+"Mi nombre no importa. Vengo al baile de máscaras."
+],
+"c8_a1": [
+"Üç gece. Balo bitince giderim.",
+"Three nights. I leave when the ball is over.",
+"Drei Nächte. Nach dem Ball gehe ich.",
+"Tres noches. Me iré cuando acabe el baile."
+],
+"c8_a2": [
+"At arabası bulamadım, taksiyle geldim.",
+"I couldn't find a carriage, so I took a taxi.",
+"Keine Kutsche gefunden, also Taxi.",
+"No encontré carruaje, así que tomé un taxi."
+],
+"c8_a3": [
+"Lavanta, nane ve kuru gül. Maske için.",
+"Lavender, mint, and dried roses. For the mask.",
+"Lavendel, Minze und Rosen. Für die Maske.",
+"Lavanda, menta y rosas secas. Para la máscara."
+],
+"c8_bad": [
+"Bu bir maske değil. Hiçbir zaman maske olmadı.",
+"This is not a mask. It was never a mask.",
+"Das ist keine Maske. Es war nie eine Maske.",
+"Esto no es una máscara. Nunca lo fue."
+],
+"c9_hi": [
+"Kocamı gördünüz mü? Buraya geleceğini söylemişti.",
+"Have you seen my husband? He said he'd be here.",
+"Haben Sie meinen Mann gesehen? Er wollte hier sein.",
+"¿Ha visto a mi marido? Dijo que estaría aquí."
+],
+"c9_a0": [
+"Adım Leyla. Bugün evlendim.",
+"My name is Leyla. I got married today.",
+"Ich heiße Leyla. Ich habe heute geheiratet.",
+"Me llamo Leyla. Hoy me he casado."
+],
+"c9_a1": [
+"Balayı için bir hafta ayırtmıştık.",
+"We booked a week for our honeymoon.",
+"Wir haben eine Woche Flitterwochen gebucht.",
+"Reservamos una semana de luna de miel."
+],
+"c9_a2": [
+"Araba yolda kaldı. Gelinliğim mahvoldu.",
+"The car broke down. My dress is ruined.",
+"Das Auto blieb liegen. Mein Kleid ist ruiniert.",
+"El coche se averió. Mi vestido está arruinado."
+],
+"c9_a3": [
+"Sadece çeyizim. Lütfen dikkatli taşıyın.",
+"Just my wedding things. Please be careful with them.",
+"Nur meine Aussteuer. Bitte vorsichtig.",
+"Solo mi ajuar. Con cuidado, por favor."
+],
+"c9_bad": [
+"Onu buldum. Duvarın içinde beni bekliyormuş.",
+"I found him. He was waiting for me inside the wall.",
+"Ich habe ihn gefunden. Er wartete in der Wand.",
+"Lo encontré. Me esperaba dentro de la pared."
+],
+"c10_hi": [
+"Kazan için aramışsınız. Geç kaldım, kusura bakmayın.",
+"You called about the boiler. Sorry I'm late.",
+"Sie riefen wegen des Kessels an. Bin spät dran.",
+"Llamaron por la caldera. Perdón por el retraso."
+],
+"c10_a0": [
+"Ben Rıza. Yirmi yıllık ustayım.",
+"I'm Riza. Twenty years on the job.",
+"Ich bin Riza. Seit zwanzig Jahren im Beruf.",
+"Soy Riza. Veinte años en el oficio."
+],
+"c10_a1": [
+"İş bitince giderim. Bir gece sürer.",
+"I'll leave when it's fixed. Should take a night.",
+"Wenn es fertig ist, gehe ich. Eine Nacht.",
+"Me iré cuando acabe. Será una noche."
+],
+"c10_a2": [
+"Kamyonet zar zor tırmandı yokuşu.",
+"The truck barely made it up the hill.",
+"Der Wagen kam kaum den Berg hoch.",
+"La furgoneta casi no sube la cuesta."
+],
+"c10_a3": [
+"Alet çantam, bir de köfte ekmek.",
+"My tools, and a meatball sandwich.",
+"Mein Werkzeug und ein Frikadellenbrot.",
+"Mis herramientas y un bocadillo."
+],
+"c10_bad": [
+"Boruların içinde insanlar var. Hepsini sıktım.",
+"There are people in the pipes. I tightened them all.",
+"In den Rohren sind Menschen. Ich habe alle festgezogen.",
+"Hay gente en las tuberías. Las apreté todas."
+],
+"c11_hi": [
+"Deniz kudurdu bu gece. Bir oda ver bana.",
+"The sea has gone mad tonight. Give me a room.",
+"Die See tobt heute Nacht. Gib mir ein Zimmer.",
+"El mar está loco esta noche. Dame una habitación."
+],
+"c11_a0": [
+"Yakup kaptan. Fenerin bekçisiyim.",
+"Captain Yakup. I keep the lighthouse.",
+"Kapitän Yakup. Ich hüte den Leuchtturm.",
+"Capitán Yakup. Cuido el faro."
+],
+"c11_a1": [
+"Fırtına geçsin, giderim.",
+"I'll go when the storm does.",
+"Wenn der Sturm geht, gehe ich.",
+"Me iré cuando pase la tormenta."
+],
+"c11_a2": [
+"Yürüdüm. Fenerim yolu gösterdi.",
+"I walked. My lantern showed me the way.",
+"Ich bin gelaufen. Meine Laterne wies den Weg.",
+"Vine andando. Mi farol me guio."
+],
+"c11_a3": [
+"Halat, tütün, kuru balık.",
+"Rope, tobacco, dried fish.",
+"Seil, Tabak, Trockenfisch.",
+"Cuerda, tabaco y pescado seco."
+],
+"c11_bad": [
+"Feneri söndürdüm. Şimdi hepsi karaya çıkıyor.",
+"I put out the light. Now they're all coming ashore.",
+"Ich habe das Licht gelöscht. Jetzt kommen sie an Land.",
+"Apagué el faro. Ahora todos vienen a tierra."
+],
+"op_floor": [
+"Kaçıncı kata çıkıyoruz efendim?",
+"Which floor, please?",
+"Welche Etage, bitte?",
+"¿A qué piso, por favor?"
+],
+"op_up": [
+"Yukarı çıkıyoruz. Lütfen kapıya yaslanmayın.",
+"Going up. Please don't lean on the doors.",
+"Es geht nach oben. Bitte nicht an die Tür lehnen.",
+"Subimos. No se apoyen en las puertas."
+],
+"op_night": [
+"İyi geceler efendim. İyi uykular.",
+"Good night. Sleep well.",
+"Gute Nacht. Schlafen Sie gut.",
+"Buenas noches. Que descanse."
+],
+"op_fear": [
+"Aman Tanrım! Bu insan değil! Flaşı çek, çabuk!",
+"Oh my God! That's not human! Use the flash, quick!",
+"Oh Gott! Das ist kein Mensch! Den Blitz, schnell!",
+"¡Dios mío! ¡Eso no es humano! ¡El flash, rápido!"
+],
+"op_thanks": [
+"Sağ olun. Az kalsın ölüyordum.",
+"Thank you. I almost died in there.",
+"Danke. Ich wäre fast gestorben.",
+"Gracias. Casi me muero ahí dentro."
+],
+"op_sick": [
+"Başım... Başım çatlıyor. İçeride bir şey kıpırdıyor.",
+"My head... My head is splitting. Something is moving in there.",
+"Mein Kopf... Mein Kopf platzt. Da bewegt sich etwas.",
+"Mi cabeza... Me estalla la cabeza. Algo se mueve dentro."
+],
+"op_new": [
+"Merhaba, yeni asansörcü benim. Eskisine ne oldu?",
+"Hello, I'm the new elevator operator. What happened to the last one?",
+"Hallo, ich bin der neue Liftboy. Was ist mit dem alten passiert?",
+"Hola, soy el nuevo ascensorista. ¿Qué le pasó al anterior?"
+],
+"burst_m": [
+"Kafam! Kafam açılıyor! Yardım edin!",
+"My head! My head is opening! Help me!",
+"Mein Kopf! Er geht auf! Hilfe!",
+"¡Mi cabeza! ¡Se está abriendo! ¡Ayuda!"
+],
+"burst_f": [
+"Hayır! Çıkıyor! Kafamdan çıkıyor!",
+"No! It's coming out! It's coming out of my head!",
+"Nein! Es kommt raus! Aus meinem Kopf!",
+"¡No! ¡Está saliendo! ¡Sale de mi cabeza!"
+],
+"m_0": [
+"Kapıyı aç.",
+"Open the door.",
+"Mach die Tür auf.",
+"Abre la puerta."
+],
+"m_1": [
+"İçeride olduğunu biliyorum.",
+"I know you're in there.",
+"Ich weiß, dass du da drin bist.",
+"Sé que estás ahí dentro."
+],
+"m_2": [
+"Oda servisi.",
+"Room service.",
+"Zimmerservice.",
+"Servicio de habitaciones."
+],
+"m_3": [
+"Arkadaşların çok lezzetliydi.",
+"Your friends were delicious.",
+"Deine Freunde waren köstlich.",
+"Tus amigos estaban deliciosos."
+]
+}

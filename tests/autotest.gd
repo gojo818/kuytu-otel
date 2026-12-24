@@ -27,7 +27,7 @@ func _ready() -> void:
 		if "=" in s: a[s.get_slice("=", 0).trim_prefix("--")] = s.substr(s.find("=") + 1)
 	Cfg.broker = _arg("broker")
 	Cfg.player_name = _arg("role")
-	Net.closed.connect(func(w: String) -> void: if _arg("role") != "shot": fail("kapandı: " + w))
+	Net.closed.connect(func(w: String) -> void: if not _arg("role") in ["shot", "ad"]: fail("kapandı: " + w))
 	await nap(0.3)
 	match _arg("role"):
 		"host": _host()
@@ -36,6 +36,7 @@ func _ready() -> void:
 		"shot": _shots()
 		"vr": _vr()
 		"xr": _xr()
+		"ad": main.add_child(load("res://tools/ad.gd").new())
 
 func _host() -> void:
 	if _arg("net") == "lan": Net.host_lan()
@@ -53,6 +54,7 @@ func _host() -> void:
 	g.op = Net.my_id
 	for i in 6: g.assign[i] = other if i < 4 else Net.my_id
 	g.next_t = 9999
+	g.opr_at = 9999
 	g.phone.voice.muted = true
 	await nap(1.5)
 	# telefon: çevir, konuş, ses gönder
@@ -65,6 +67,35 @@ func _host() -> void:
 		await nap(0.05)
 	g.phone.say(1)
 	await wait(func() -> bool: return g.phone.state == Phone.IDLE, 12, "karşı taraf kapattı")
+	# ziyaret: istemci odama gelir, duruşu ve kolları bende görünür, yüz yüze ses telefonsuz geçer
+	await wait(func() -> bool: return g.room_at(other) == g.my_room, 12, "misafir oyuncu odamda")
+	var av: Avatar = g.avs[other]
+	await wait(func() -> bool: return av.fresh > 0 and av.cur.size() == 18, 4, "duruş verisi geldi")
+	await nap(0.4)
+	var low := av.hand_pos(1).y
+	await wait(func() -> bool: return av.hand_pos(1).y > low + 0.5, 6, "el salladığı görüldü")
+	if av.global_position.distance_to(g.hotel.room_pos(g.my_room)) > 0.01: fail("avatar yanlış odada")
+	for k in 6:
+		var fr := PackedVector2Array()
+		for i in 4800: fr.append(Vector2.ONE * 0.5 * sin(TAU * 440 * (k * 4800 + i) / 48000.0))
+		g.phone.voice.feed(fr, 48000)
+		await nap(0.05)
+	await wait(func() -> bool: return g.room_at(other) != g.my_room, 10, "misafir oyuncu döndü")
+	g.toggle_door()
+	await nap(3.2)
+	if g.room_at(other) == g.my_room: fail("kapalı kapıdan girdi")
+	g.toggle_door()
+	# asansörcü dönüşür -> flaşla yok edilir
+	g.opr_at = 0
+	await wait(func() -> bool: return g.opr[0] == 1, 3, "asansörcü hastalandı")
+	g.opr[1] = 6.9
+	await wait(func() -> bool: return g.opr[0] == 2 and g.oper.mut == 2, 3, "asansörcü dönüştü")
+	g.flash_cd = 0
+	var k0 := g.kills
+	g.ask("flash")
+	if g.opr[0] != 3 or g.kills != k0 + 1: fail("asansörcü yok edilemedi")
+	g.flash_cd = 0
+	g.opr_at = 9999
 	# 1: anomali -> testler -> asansör -> flaş   2: temiz -> odaya   3: anomali -> kapı
 	for r in 3:
 		g.next_t = 0.1
@@ -131,6 +162,26 @@ func _join() -> void:
 	if absi(zc - 44) > 2: fail("ses bozuk: %d Hz" % (zc * 10))
 	print("   çözülen ses: %d Hz (beklenen 440)" % (zc * 10))
 	g.phone.hang()
+	await nap(0.5)
+	var hr := 1 - g.my_room
+	main.hud.action("visit")
+	g.ask("go", hr)
+	await wait(func() -> bool: return g.my_loc() == hr and g.near_ids().size() == 1, 5, "karşı odadayım")
+	if g.cam.global_position.distance_to(g.hotel.room_pos(hr)) > 3: fail("kamera taşınmadı")
+	main.hud.action("test")
+	if main.hud.panel == "test": fail("başka odada test açıldı")
+	var n0 := got.size()
+	await nap(1.2)
+	main.hud.action("wave")
+	await wait(func() -> bool: return got.size() >= n0 + 3 and g.phone.voice.players.size() == 1, 6, "aynı odada telefonsuz ses")
+	await nap(1.0)
+	main.hud.action("home")
+	await wait(func() -> bool: return g.at_home(), 5, "odama döndüm")
+	await nap(1.9)
+	g.ask("go", hr)
+	await nap(1.0)
+	if not g.at_home(): fail("kapalı kapı açıldı")
+	await wait(func() -> bool: return g.opr[0] == 3, 15, "asansörcü olayı eşitlendi")
 	for r in 3:
 		await wait(func() -> bool: return g.phase() == Game.DESK and g.marks.has(-1), 30, "misafir %d testte" % r)
 		await nap(0.7)
@@ -170,6 +221,7 @@ func _solo() -> void:
 			if bot == 0: continue
 			var dg := g.danger()
 			if dg != (g.pl[Net.my_id][1] == 1): g.toggle_door()
+			if g.opr[0] == 2 and g.flash_cd <= 0: g.ask("flash")
 			if g.phase() == Game.DESK and g.v[4] > 25:
 				for i in 6: if g.marks[i] < 0: g.ask("mark", i, int(g.v[2] & (1 << i) != 0))
 				g.ask("reject" if g.marks.has(1) else "board")
@@ -185,22 +237,26 @@ func _snap(n: String) -> void:
 func _shots() -> void:
 	await nap(1.2)
 	await _snap("01_menu")
+	main._help()
+	await nap(0.2)
+	await _snap("01b_yardim")
 	Net.start_solo()
 	var g: Game = main.game
 	var h: Hud = main.hud
 	g.native_t = [0.0, 0.0]
+	g.opr_at = 9999
 	g.next_t = 0.1
 	await nap(1.0)
 	await _snap("02_oda")
 	h.intro = 0
 	g.v[1] = 1
 	g.v[2] = 63
-	g.v[6] = 4
+	g.v[6] = int(_arg("ch", "4"))
 	g.v[7] = Pix.ARM
 	g.guest_seed = -1
 	await wait(func() -> bool: return g.phase() == Game.DESK, 8, "lobi")
 	h.open("cam")
-	await nap(0.6)
+	await nap(0.8)
 	await _snap("03_lobi")
 	h.close()
 	h.open("test")
@@ -215,20 +271,24 @@ func _shots() -> void:
 	for i in 6: g.ask("mark", i, int(i % 2 == 0))
 	h.open("elev")
 	await nap(0.5)
-	await _snap("20_asansor")
 	g.ask("board")
 	await nap(3.0)
 	await _snap("21_esik")
 	g.v[4] = 4.1
-	await nap(5.2)
+	await wait(func() -> bool: return g.phase() == Game.RIDE and g.v[4] > g.reveal_t() - 0.6, 8, "biniyor")
+	await _snap("22_sisme")
+	await wait(func() -> bool: return g.revealed(), 8, "patladı")
+	await nap(0.4)
 	await _snap("22_yuz")
-	h.close()
-	h.open("phone")
-	await nap(0.3)
-	await _snap("23_telefon")
 	h.close()
 	g.v = []
 	g.next_t = 9999
+	h.open("elev")
+	g.opr = [2, 0.0]
+	await nap(0.5)
+	await _snap("23_asansorcu")
+	g.opr = [0, 0.0]
+	h.close()
 	g.mons = [[1, 4, Net.my_id, 60.0, 0], [2, 3, Net.my_id, 60.0, 0], [3, 0, Net.my_id, 60.0, 0], [4, 1, Net.my_id, 60.0, 0]]
 	g.tyaw = 1.2
 	await nap(1.0)
@@ -239,12 +299,52 @@ func _shots() -> void:
 		await nap(0.5)
 		await _snap("3%d_cam" % i)
 	h.close()
-	g.toggle_door()
-	await nap(0.6)
-	await _snap("40_kapali")
 	g._on_event("dead", Net.my_id)
 	await nap(0.8)
 	await _snap("41_olum")
+	main._quit_match()
+	# üç kişilik sahte oda: ziyaret ekranı ve avatarlar
+	await nap(0.3)
+	Net.start_solo()
+	g = main.game
+	Net.in_game = false
+	Net.players = {Net.my_id: ["Ada", 0], 900: ["Mert", 1], 901: ["Zoe", 6]}
+	main._begin(5)
+	g = main.game
+	h = main.hud
+	h.intro = 0
+	g.next_t = 9999
+	g.native_t = [0.0, 0.0]
+	for id in Net.players: if id != Net.my_id: g.pl[id][3] = g.my_room * 8 + (1 if id == 900 else 2)
+	g._send_world()
+	var o := g.hotel.room_pos(g.my_room)
+	var tick := func() -> void:
+		var s: Array = Game.SEATS[2]
+		var p := Avatar.flat_pose(s[0], s[1], 0.0, false, Time.get_ticks_msec() / 1000.0)
+		g.avs[901].pose(p)
+		g.avs[901].fresh = 1
+		s = Game.SEATS[1]
+		p = Avatar.flat_pose(s[0], s[1] - 0.3, 0.1, false, 0)
+		for q in [[6, Vector3(-0.75, 1.75, 1.0)], [12, Vector3(-0.8, 1.2, 0.75)]]: for i in 3: p[q[0] + i] = q[1][i]
+		p[5] = 0.3
+		g.avs[900].pose(p)
+		g.avs[900].fresh = 1
+	get_tree().process_frame.connect(tick)
+	g.tyaw = -0.75
+	await nap(1.6)
+	await _snap("50_ziyaret_sag")
+	g.tyaw = 1.6
+	await nap(1.0)
+	await _snap("51_ziyaret_sol")
+	h.action("visit")
+	await nap(0.4)
+	await _snap("52_kat")
+	h.close()
+	g.pl[Net.my_id][3] = 1 * 8 + 1 if g.my_room != 1 else 1
+	g._send_world()
+	await nap(1.6)
+	await _snap("53_baska_oda")
+	get_tree().process_frame.disconnect(tick)
 	get_tree().quit()
 
 # ---------- VR: lazerle gerçek girdi yolu ----------
@@ -256,6 +356,7 @@ func _aim_px(p: Vector2, i := 1) -> void:
 func _aim_at(w: Vector3, i := 1) -> void:
 	var o := R.cam.global_position + R.cam.global_basis * Vector3(0.22 if i == 1 else -0.22, -0.3, -0.35)
 	R.act = i
+	R.hands_moved = true
 	R.hands[i].global_transform = Transform3D(Basis.looking_at(w - o), o)
 func _pull(i := 1) -> void:
 	await get_tree().process_frame
@@ -301,7 +402,12 @@ func _vr() -> void:
 	var h: Hud = main.hud
 	g.native_t = [0.0, 0.0]
 	g.next_t = 0.1
+	g.opr_at = 9999
 	h.intro = 0
+	_aim_at(g.target_pos("cam"))
+	var ps := g.my_pose()
+	if not Avatar.valid(ps) or Vector3(ps[12], ps[13], ps[14]).distance_to(R.hands[1].global_position - g.hotel.room_pos(0)) > 0.001: fail("el duruşu yanlış")
+	print("ok [vr] el ve baş duruşu paketi")
 	_aim_at(g.target_pos("cam"))
 	await nap(0.8)
 	await _vsnap("03_oda")

@@ -13,7 +13,7 @@ signal match_ended()
 signal closed(reason: String)
 signal lan_found(ip: String, info: String)
 
-const PROTO := 2
+const PROTO := 3
 const MAX_PLAYERS := 6
 const LAN_PORT := 24680
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -114,7 +114,7 @@ func host_lan() -> void:
 	_reset("lan", true)
 	_enet = ENetMultiplayerPeer.new()
 	if _enet.create_server(LAN_PORT, MAX_PLAYERS + 2) != OK:
-		_close("Yerel oda açılamadı (port %d kullanımda olabilir)." % LAN_PORT)
+		_close(tr("Yerel oda açılamadı (port %d kullanımda olabilir).") % LAN_PORT)
 		return
 	_udp = PacketPeerUDP.new()
 	_udp.bind(LAN_PORT + 1)

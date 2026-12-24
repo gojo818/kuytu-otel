@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="KUYTU"
-config/version="1.0.0"
+config/name="Don't Let Them Up"
+config/version="1.1.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false
@@ -38,3 +38,6 @@ textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=0
 limits/opengl/max_renderable_lights=40
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[editor]
+movie_writer/mjpeg_quality=0.95
