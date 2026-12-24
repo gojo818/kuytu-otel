@@ -52,6 +52,7 @@ python3 tools/gen_chars.py      # karakterleri ve simgeyi çizer (64 piksel geni
 python3 tools/gen_lines.py      # konuşma metinleri; ardından tools/gen_speech.py seslendirir
 python3 tools/gen_ui.py         # arayüz çevirileri; tools/check_lang.py eksikleri bulur
 tools/make_ad.sh en yatay a.mp4 # reklam videosu (tr/en, yatay/dikey)
+tools/make_short.sh a.mp4 b.mp4  # aynı videonun 15 saniyelik kurgusu
 tests/run.sh                    # tek kişilik + iki süreçli MQTT ve LAN testleri (mosquitto gerekir)
 tools/build.sh                  # APK + EXE
 tools/build_quest.sh            # Quest APK'sı (gerekenler dosyanın başında)
