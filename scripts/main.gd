@@ -20,6 +20,8 @@ var lan_list: VBoxContainer
 var start_btn: Button
 var cur := ""
 var drag := -1.0
+var rig: VRRig
+var world: Node  # 3B sahnenin ekleneceği yer
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -32,9 +34,13 @@ func _ready() -> void:
 	vp.audio_listener_enable_3d = true
 	vp.positional_shadow_atlas_size = 1024
 	view.add_child(vp)
-	add_child(view)
-	add_child(ui)
-	ui.add_child(root)
+	world = vp
+	_init_vr()
+	if rig: rig.uivp.add_child(root)
+	else:
+		add_child(view)
+		add_child(ui)
+		ui.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _theme()
@@ -53,7 +59,34 @@ func _ready() -> void:
 	_menu()
 	if "--autotest" in OS.get_cmdline_user_args(): add_child(load("res://tests/autotest.gd").new())
 
+func _init_vr() -> void:
+	var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
+	Cfg.vrsim = "--vrsim" in OS.get_cmdline_user_args()
+	Cfg.vr = Cfg.vrsim or (xr != null and xr.is_initialized())
+	if not Cfg.vr: return
+	world = Node3D.new()
+	add_child(world)
+	rig = VRRig.new()
+	world.add_child(rig)
+	rig.setup(self)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().positional_shadow_atlas_size = 1024
+	if Cfg.vrsim: return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_viewport().use_xr = true
+	xr.pose_recentered.connect(rig.recenter)
+	# başlık çıkarılınca / sistem menüsünde tek kişilik oyun dursun
+	xr.session_visible.connect(func() -> void: if Net.mode == "solo" and game and not game.paused_ui: _pause())
+	xr.session_loss_pending.connect(func() -> void: get_tree().quit())
+
 func _apply_view() -> void:
+	if rig:
+		var e: Environment = game.hotel.env if game else (bg.get_child(0).env if bg else null)
+		if e:
+			# düz sürümdeki filtrenin karartması VR'da yok, ışığı kıs
+			e.ambient_light_energy = 0.24
+			e.tonemap_exposure = 0.3 + 0.5 * Cfg.bright
+		return
 	view.stretch_shrink = Cfg.shrink
 	post.set_shader_parameter("bright", Cfg.bright)
 
@@ -108,6 +141,7 @@ func _edit(p: Node, t: String, ph: String, n: int, w := 380) -> LineEdit:
 	e.text = t
 	e.placeholder_text = ph
 	e.max_length = n
+	e.virtual_keyboard_enabled = not Cfg.vr
 	e.custom_minimum_size = Vector2(w, 56)
 	p.add_child(e)
 	return e
@@ -263,7 +297,8 @@ func _help() -> void:
 	var v := _open("help")
 	_lbl(v, "NASIL OYNANIR", 40)
 	var t := "Gece vardiyasındasınız. Herkes kendi odasında oturur, sabah 06:00'ya kadar dayanır.\n\nLobiye gelen her misafir 6 testten geçer. Testler oyunculara gecenin başında dağıtılır.\n3+ kişide birine 0 test düşer: o kişi ASANSÖRÜ yönetir ve kimin bineceğini seçer.\n\nTek testte bile anomali çıkarsa misafir sahtedir. Asansörde gerçek yüzü ortaya çıkar:\nkamerayla FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. Masumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali koridorlardan kapına gelir. Tıkırtıyı duyunca KAPIYI kapat,\nama kapalı kapı elektriğini bitirir. Kameralardan nerede olduğunu izle.\n\nTELEFON: kadrandan oda numarasını çevirip arkadaşınla sesli konuş. 0 herkesi arar.\n\n"
-	if Cfg.is_touch(): t += "Sürükle: etrafa bak   Dokun: masadaki cihazlar ya da alttaki düğmeler"
+	if Cfg.vr: t += "Tetik: işaretlediğini kullan   A/X: kapı   B/Y: geri   Yan tuş: flaş   Çubuk: dön, basınca ortala"
+	elif Cfg.is_touch(): t += "Sürükle: etrafa bak   Dokun: masadaki cihazlar ya da alttaki düğmeler"
 	else: t += "Fare kenarda/sürükle: bak   Boşluk: kapı   1-4: cihazlar   F: flaş   C: asansör kapısı"
 	_lbl(v, t, 20)
 	_btn(v, "GERİ", _menu)
@@ -284,13 +319,14 @@ func _setting_rows(v: Node) -> void:
 	_slider(v, "Ses", 0, 1, Cfg.volume, func(x: float) -> void:
 		Cfg.volume = x
 		Cfg.save())
-	_slider(v, "Dönüş hızı", 0.2, 3, Cfg.sens, func(x: float) -> void:
+	if not Cfg.vr: _slider(v, "Dönüş hızı", 0.2, 3, Cfg.sens, func(x: float) -> void:
 		Cfg.sens = x
 		Cfg.save())
 	_slider(v, "Parlaklık", 0.5, 2, Cfg.bright, func(x: float) -> void:
 		Cfg.bright = x
 		Cfg.save()
 		_apply_view())
+	if Cfg.vr: return
 	var names := {2: "360p", 3: "240p", 4: "180p"}
 	var b := _btn(v, "Piksel: " + names[Cfg.shrink], func() -> void:
 		Cfg.shrink = 2 + (Cfg.shrink - 1) % 3
@@ -318,7 +354,7 @@ func _fullscreen() -> void:
 func _make_bg() -> void:
 	if bg: return
 	bg = Node3D.new()
-	vp.add_child(bg)
+	world.add_child(bg)
 	var h := Hotel.new()
 	bg.add_child(h)
 	h.build(0, [])
@@ -327,7 +363,8 @@ func _make_bg() -> void:
 	bg_cam.position = Vector3(-0.2, 1.5, 3.9)
 	bg_cam.rotation = Vector3(-0.04, 0.06, 0)
 	bg_cam.fov = 60
-	bg_cam.current = true
+	bg_cam.current = rig == null
+	if rig: rig.place(bg_cam.position + Vector3(0, 0.05, 0), 0.06, 1.7)
 	var x := [0.5, 1.45, 2.4, 3.3]
 	var c := range(12)
 	c.shuffle()
@@ -339,6 +376,7 @@ func _make_bg() -> void:
 	bg.add_child(bg_mon)
 	bg_mon.position = Vector3(-1.1, 0, -3.6)
 	bg_lamp = h.flick[0]
+	_apply_view()
 
 func _kill_bg() -> void:
 	if bg: bg.free()
@@ -355,8 +393,10 @@ func _begin(sd: int) -> void:
 	hud = Hud.new()
 	root.add_child(hud)
 	game = Game.new()
-	vp.add_child(game)
+	game.rig = rig
+	world.add_child(game)
 	game.start(sd, hud)
+	_apply_view()
 	hud.setup(game)
 	game.finished_result.connect(_finish)
 	pause_btn = _btn(root, "II", _pause, 64)

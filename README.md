@@ -1,6 +1,6 @@
 # KUYTU OTEL
 
-PC ve mobil arasında çapraz oynanan (crossplay), 1-6 kişilik, FNAF tarzı piksel korku ve anomali bulma oyunu. Godot 4.7 ile yapıldı.
+PC, mobil ve Meta Quest 3 arasında çapraz oynanan (crossplay), 1-6 kişilik, FNAF tarzı piksel korku ve anomali bulma oyunu. Godot 4.7 ile yapıldı.
 
 ![ekranlar](docs/ekranlar.png)
 
@@ -13,6 +13,7 @@ PC ve mobil arasında çapraz oynanan (crossplay), 1-6 kişilik, FNAF tarzı pik
 
 ## Kurulum
 - **Android:** `KUYTU.apk` dosyasını indirip açın, bilinmeyen kaynaklara izin verin. İlk telefon görüşmesinde mikrofon izni istenir.
+- **Meta Quest 3 / 3S / 2 / Pro (VR):** `KUYTU-Quest3.apk`. Meta Horizon telefon uygulamasında geliştirici modunu aç, başlığı USB ile bilgisayara bağla, dosyayı SideQuest ya da `adb install KUYTU-Quest3.apk` ile yükle. Başlıkta **Uygulamalar > Bilinmeyen kaynaklar > KUYTU OTEL VR**.
 - **Windows:** `KUYTU.exe`. İmzasız olduğu için SmartScreen uyarısı çıkabilir (Ek bilgi, Yine de çalıştır).
 
 ## Birlikte oynama
@@ -28,12 +29,18 @@ PC ve mobil arasında çapraz oynanan (crossplay), 1-6 kişilik, FNAF tarzı pik
 **PC:** fare kenarda ya da sürükleyerek bakış, Boşluk kapı, 1 kamera, 2 testler, 3 asansör, 4 telefon, F flaş, C asansör kapısı, Esc menü, F11 tam ekran
 **Mobil:** sürükle bakış, masadaki cihazlara ya da alttaki düğmelere dokun
 
+**Quest (oturarak):** tetik işaretlediğini kullanır, A/X kapı, B/Y geri, yan tuş flaş (asansör ekranındayken), çubuk 30° dönüş, çubuğa basınca ortalama, sol menü tuşu duraklatma. Kod yazarken havada klavye açılır.
+
+![VR](docs/vr.png)
+
 ## Geliştirme
 ```
 python3 tools/gen_audio.py      # bütün sesleri sıfırdan sentezler
 python3 tools/gen_textures.py   # piksel dokuları üretir
 tests/run.sh                    # tek kişilik + iki süreçli MQTT ve LAN testleri (mosquitto gerekir)
 tools/build.sh                  # APK + EXE
+tools/build_quest.sh            # Quest APK'sı (gerekenler dosyanın başında)
+godot -- --vrsim                # VR arayüzünü başlıksız açar
 ```
 Karakterler `scripts/pix.gd` içinde piksel piksel çizilir. `kuytu.keystore` imza anahtarıdır ve depoya konmaz; güncellemelerin telefonda üstüne kurulabilmesi için aynı anahtar gerekir.
 

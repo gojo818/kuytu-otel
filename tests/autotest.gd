@@ -1,6 +1,6 @@
 extends Node
 ## Uçtan uca test: iki ayrı süreç gerçek ağ üzerinden bir maçı bitirir.
-##   godot --headless -- --autotest --role=host|join|solo|shot --net=mqtt|lan [--broker=ws://..] --codefile=yol
+##   godot --headless -- --autotest --role=host|join|solo|shot|vr (--vrsim ile)|xr (OpenXR çalışma zamanı ile) --net=mqtt|lan [--broker=ws://..] --codefile=yol
 var a := {}
 var main: Node
 func _arg(k: String, d := "") -> String: return a.get(k, d)
@@ -34,6 +34,8 @@ func _ready() -> void:
 		"join": _join()
 		"solo": _solo()
 		"shot": _shots()
+		"vr": _vr()
+		"xr": _xr()
 
 func _host() -> void:
 	if _arg("net") == "lan": Net.host_lan()
@@ -244,3 +246,167 @@ func _shots() -> void:
 	await nap(0.8)
 	await _snap("41_olum")
 	get_tree().quit()
+
+# ---------- VR: lazerle gerçek girdi yolu ----------
+var R: VRRig
+func _aim_px(p: Vector2, i := 1) -> void:
+	R.act = i
+	var w := R.quad.global_transform * Vector3((p.x / 1280 - 0.5) * R.W, (0.5 - p.y / 720) * R.W * 720 / 1280, 0)
+	_aim_at(w, i)
+func _aim_at(w: Vector3, i := 1) -> void:
+	var o := R.cam.global_position + R.cam.global_basis * Vector3(0.22 if i == 1 else -0.22, -0.3, -0.35)
+	R.act = i
+	R.hands[i].global_transform = Transform3D(Basis.looking_at(w - o), o)
+func _pull(i := 1) -> void:
+	await get_tree().process_frame
+	R.press(i, "trigger_click")
+	await get_tree().process_frame
+	R.release(i)
+	await nap(0.15)
+func _find(n: Node, t: String) -> Button:
+	for b in n.find_children("*", "Button", true, false): if b.text.begins_with(t) and b.is_visible_in_tree(): return b
+	return null
+func _press_btn(t: String, i := 1) -> void:
+	var b := _find(main.root, t)
+	if b == null: fail("düğme yok: " + t)
+	_aim_px(b.get_global_rect().get_center(), i)
+	await _pull(i)
+func _vsnap(n: String) -> void: if _arg("out") != "" and DisplayServer.get_name() != "headless": await _snap(n)
+
+func _vr() -> void:
+	R = main.rig
+	if R == null:
+		fail("VR kurulmadı")
+		return
+	R.cam.fov = 80
+	_aim_px(Vector2(640, 360))
+	await nap(0.8)
+	await _vsnap("01_menu")
+	await _press_btn("ODAYA KATIL")
+	await wait(func() -> bool: return R.keys != null, 2, "klavye açıldı")
+	for k in ["B", "7", "K", "K"]:
+		var kb: Button = null
+		for b in R.key_btns: if b.text == k: kb = b
+		_aim_px(kb.get_global_rect().get_center())
+		await _pull()
+	await _vsnap("02_klavye")
+	await _press_btn("SİL")
+	if R.edit.text != "B7K": fail("klavye: " + R.edit.text)
+	print("ok [vr] kod lazerle yazıldı")
+	await _press_btn("GERİ")
+	await wait(func() -> bool: return main.cur == "menu" and R.keys == null, 2, "klavye kapandı")
+	await _press_btn("TEK BAŞINA", 0)
+	await wait(func() -> bool: return main.game != null, 2, "sol elle oyun başladı")
+	var g: Game = main.game
+	var h: Hud = main.hud
+	g.native_t = [0.0, 0.0]
+	g.next_t = 0.1
+	h.intro = 0
+	_aim_at(g.target_pos("cam"))
+	await nap(0.8)
+	await _vsnap("03_oda")
+	for k in ["cam", "test", "phone"]:
+		_aim_at(g.target_pos(k))
+		await _pull()
+		if h.panel != k: fail("%s yerine '%s' açıldı" % [k, h.panel])
+		R.press(1, "by_button")
+		if h.panel != "": fail("B kapatmadı")
+		await nap(0.1)
+	print("ok [vr] masadaki cihazlar")
+	var hd := R.cam.global_transform
+	R.cam.look_at(g.target_pos("door"))
+	_aim_at(g.target_pos("door"))
+	await _pull()
+	await wait(func() -> bool: return g.pl[Net.my_id][1] == 1, 1, "kapı lazerle kapandı")
+	await nap(0.3)
+	await _vsnap("04_kapi")
+	R.press(0, "ax_button")
+	await wait(func() -> bool: return g.pl[Net.my_id][1] == 0, 1, "kapı A ile açıldı")
+	R.cam.global_transform = hd
+	g.v[1] = 1
+	g.v[2] = 63
+	g.v[6] = 4
+	g.v[7] = Pix.ARM
+	g.guest_seed = -1
+	await wait(func() -> bool: return g.phase() == Game.DESK, 8, "misafir lobide")
+	_aim_at(g.target_pos("test"))
+	await _pull()
+	await nap(0.4)
+	await _vsnap("05_test")
+	var ti := h.test_i
+	await _press_btn("ANOMALİ")
+	if g.marks[ti] != 1: fail("işaret gitmedi")
+	print("ok [vr] test işaretlendi")
+	R.press(1, "by_button")
+	await nap(0.1)
+	await _press_btn("TELEFON")
+	await nap(0.2)
+	# kadranı lazerle çevir: 2 deliğinden dayanağa sürükle
+	var c := h._dial_c()
+	var a0 := h._hole(2)
+	_aim_px(c + Vector2.from_angle(a0) * 145.0)
+	await get_tree().process_frame
+	R.press(1, "trigger_click")
+	if h.dial_n != 2: fail("kadran tutulmadı: %d" % h.dial_n)
+	for s in 40:
+		_aim_px(c + Vector2.from_angle(a0 + (h.STOP - a0 + 0.1) * (s + 1) / 40.0) * 145.0)
+		await get_tree().process_frame
+		if s == 20: await _vsnap("06_telefon")
+	if not h.dial_hit: fail("kadran dayanağa varmadı")
+	R.release(1)
+	print("ok [vr] kadran elle çevrildi")
+	h.close()
+	for i in 6: g.ask("mark", i, 1)
+	await nap(0.1)
+	await _press_btn("ASANSÖR")
+	await nap(0.1)
+	await _press_btn("ASANSÖRE AL")
+	await nap(4.6)
+	await _vsnap("07_asansor")
+	await wait(func() -> bool: return g.revealed(), 6, "asansörde ortaya çıktı")
+	R.press(1, "grip_click")
+	await wait(func() -> bool: return g.kills == 1, 2, "yan tuşla flaş")
+	h.close()
+	g.next_t = 9999
+	g.mons = [[1, 4, Net.my_id, 60.0, 0]]
+	R.cam.look_at(g.target_pos("door") + Vector3(0, 0, 0.6))
+	_aim_at(g.target_pos("door"))
+	await nap(0.6)
+	await _vsnap("08_canavar")
+	R.cam.global_transform = hd
+	g._on_event("dead", Net.my_id)
+	await nap(0.8)
+	await _vsnap("09_olum")
+	R.press(0, "menu_button")
+	await wait(func() -> bool: return g.paused_ui, 1, "menü tuşu")
+	await nap(1.5)
+	await _press_btn("OYUNDAN")
+	await wait(func() -> bool: return main.game == null and main.cur == "menu", 2, "menüye dönüş")
+	done()
+
+# ---------- gerçek OpenXR oturumu (ör. Monado sanal başlığı) ----------
+func _eyes(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	var t := RenderingServer.viewport_get_texture(get_viewport().get_viewport_rid())
+	for i in 2:
+		var im := RenderingServer.texture_2d_layer_get(t, i)
+		if im == null: print("   göz görüntüsü okunamadı")
+		else: im.save_png("%s/%s_goz%d.png" % [_arg("out"), n, i])
+func _xr() -> void:
+	R = main.rig
+	if R == null or Cfg.vrsim or not get_viewport().use_xr:
+		fail("OpenXR oturumu yok")
+		return
+	await wait(func() -> bool: return R.centered >= 0.6, 25, "baş izleniyor ve ortalandı")
+	print("   baş-yer farkı %.2f m" % R.cam.global_position.distance_to(R.home.origin))
+	if R.cam.global_position.distance_to(R.home.origin) > 0.6: fail("ortalama bozuk")
+	await _eyes("menu")
+	Net.start_solo()
+	main.hud.intro = 0
+	await nap(3)
+	if R.cam.global_position.distance_to(R.home.origin) > 0.6: fail("odada konum bozuk")
+	await _eyes("oda")
+	main.hud.open("test") if main.game.phase() == Game.DESK else main.hud.open("cam")
+	await nap(2)
+	await _eyes("panel")
+	done()

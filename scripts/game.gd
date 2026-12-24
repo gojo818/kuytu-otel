@@ -13,6 +13,7 @@ var phone := Phone.new()
 var cam := Camera3D.new()
 var feed := SubViewport.new()
 var feed_cam := Camera3D.new()
+var rig: VRRig  # yalnızca VR
 var feed_i := 0
 var my_room := 0
 # --- eşitlenen durum ---
@@ -79,12 +80,18 @@ func start(sd: int, h: Hud) -> void:
 			a.position = hotel.room_pos(i) + Vector3(0, -0.5, 0.75)
 			add_child(a)
 			hotel.rooms[i]["actor"] = a
-	add_child(cam)
-	cam.position = hotel.room_pos(my_room) + Vector3(0, 1.34, 1.15)
-	cam.fov = 72
-	cam.far = 40
-	cam.near = 0.04
-	cam.current = true
+	var eye := hotel.room_pos(my_room) + Vector3(0, 1.34, 1.15)
+	if rig:
+		cam.free()
+		cam = rig.cam
+		rig.place(eye)
+	else:
+		add_child(cam)
+		cam.position = eye
+		cam.fov = 72
+		cam.far = 40
+		cam.near = 0.04
+		cam.current = true
 	feed.size = Vector2i(400, 250)
 	feed.world_3d = get_viewport().find_world_3d()
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -473,6 +480,7 @@ func _die() -> void:
 	yaw = 0
 	pitch = 0
 	tpitch = 0
+	if rig: rig.buzz(1.0, 0.9)
 	scare = Actor.new().setup("beast")
 	scare.moving = true
 	scare.shaded = false
@@ -489,6 +497,21 @@ func look(rel: Vector2) -> void:
 	tyaw = clampf(tyaw - rel.x * 0.0032 * Cfg.sens, -1.5, 1.95)
 	tpitch = clampf(tpitch - rel.y * 0.0026 * Cfg.sens, -0.6, 0.45)
 
+const TARGETS := {"cam": Vector3(0, 1.18, -0.75), "phone": Vector3(0.82, 0.9, -0.68), "test": Vector3(-0.92, 0.98, -0.65), "door": Vector3(-2.4, 1.3, -1.0)}
+func target_pos(k: String) -> Vector3: return hotel.room_pos(my_room) + TARGETS[k]
+
+## VR: ışına açıca en yakın nesne
+func pick_ray(from: Vector3, dir: Vector3) -> String:
+	if not me_alive() or result != 0: return ""
+	var best := ""
+	var bd := 1.0
+	for k in TARGETS:
+		var a := dir.angle_to(target_pos(k) - from) / (0.3 if k == "door" else 0.17)
+		if a < bd:
+			bd = a
+			best = k
+	return best
+
 ## Odadaki nesnelere dokunma: ekrandaki en yakın hedef
 func pick(uv: Vector2) -> String:
 	if not me_alive() or result != 0: return ""
@@ -496,9 +519,8 @@ func pick(uv: Vector2) -> String:
 	var vs := Vector2(get_viewport().get_visible_rect().size)
 	var best := ""
 	var bd := 0.16
-	var tg := {"cam": Vector3(0, 1.18, -0.75), "phone": Vector3(0.82, 0.9, -0.68), "test": Vector3(-0.92, 0.98, -0.65), "door": Vector3(-2.4, 1.3, -1.0)}
-	for k in tg:
-		var p: Vector3 = o + tg[k]
+	for k in TARGETS:
+		var p: Vector3 = o + TARGETS[k]
 		if cam.is_position_behind(p): continue
 		var s := cam.unproject_position(p) / vs
 		var dv := (s - uv) * Vector2(vs.x / vs.y, 1)
@@ -617,12 +639,12 @@ func _mood(d: float) -> void:
 	yaw = lerpf(yaw, tyaw, 1 - exp(-9 * d))
 	pitch = lerpf(pitch, tpitch, 1 - exp(-9 * d))
 	var s := shake * shake * 0.06
-	cam.rotation = Vector3(pitch + sin(t * 0.9) * 0.004 + randf_range(-s, s), yaw + randf_range(-s, s), randf_range(-s, s))
+	if not rig: cam.rotation = Vector3(pitch + sin(t * 0.9) * 0.004 + randf_range(-s, s), yaw + randf_range(-s, s), randf_range(-s, s))
 	if scare_t > 0:
 		scare_t -= d
 		var k := 1.0 - scare_t / 1.7
 		var fw := -cam.global_basis.z
-		var q := cam.global_position + Vector3(fw.x, 0, fw.z).normalized() * lerpf(1.6, 0.55, minf(1, k * 3)) + Vector3(randf_range(-0.03, 0.03), 0, 0)
+		var q := cam.global_position + Vector3(fw.x, 0, fw.z).normalized() * lerpf(1.6, 0.8 if rig else 0.55, minf(1, k * 3)) + Vector3(randf_range(-0.03, 0.03), 0, 0)
 		scare.base_y = -0.62
 		scare.position = Vector3(q.x, -0.62 + 0.0, q.z)
 		if scare_t <= 0:
@@ -637,6 +659,7 @@ func _mood(d: float) -> void:
 		if heart_t <= 0:
 			heart_t = 0.55
 			Sfx.play("heart", 0.9)
+			if rig: rig.buzz(0.25, 0.08)
 	var fl: OmniLight3D = hotel.rooms[my_room]["ceil"]
 	fl.light_energy = 0.9 * (randf_range(0.1, 1.0) if dg else (0.6 if sin(t * 13) + sin(t * 3.7) > 1.85 else 1.0))
 	hotel.rooms[my_room]["corr"].light_color = Color("ff6048") if dg else Color("a8c0a8")

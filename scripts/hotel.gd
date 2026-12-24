@@ -92,9 +92,10 @@ func picture(par: Node3D, p: Vector3, ry: float, who: int, w := 0.55) -> void:
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	n.add_child(s)
 
+var env := Environment.new()
 func build(n_rooms: int, cols: Array) -> void:
 	var we := WorldEnvironment.new()
-	var e := Environment.new()
+	var e := env
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("06080a")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

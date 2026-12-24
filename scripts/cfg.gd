@@ -2,6 +2,8 @@ extends Node
 ## Kalıcı ayarlar (user://kuytu.cfg)
 const PATH := "user://kuytu.cfg"
 const COLORS: Array[Color] = [Color("c8553d"), Color("3d8bc8"), Color("5aa84a"), Color("d6a72c"), Color("9a5bc4"), Color("d9d4c5"), Color("3bb3a0"), Color("d470a2")]
+var vr := false     # VR başlığında çalışıyor
+var vrsim := false  # başlıksız VR denemesi (--vrsim)
 var player_name := ""
 var color := 0
 var sens := 1.0
@@ -33,4 +35,4 @@ func save() -> void:
 	apply()
 
 func is_touch() -> bool:
-	return OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	return vr or OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
