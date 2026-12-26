@@ -53,6 +53,7 @@ func _ready() -> void:
 	Net.players = {Net.my_id: ["Ada", 0], 900: ["Mert", 1], 901: ["Zoe", 6]}
 	main._begin(5)
 	g = main.game
+	g._start_night()
 	g.speed = 0
 	main.pause_btn.visible = false
 	main.hud.visible = false

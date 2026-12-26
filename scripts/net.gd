@@ -13,7 +13,7 @@ signal match_ended()
 signal closed(reason: String)
 signal lan_found(ip: String, info: String)
 
-const PROTO := 3
+const PROTO := 4
 const MAX_PLAYERS := 6
 const LAN_PORT := 24680
 const ALPHA := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

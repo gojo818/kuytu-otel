@@ -166,7 +166,7 @@ func press(i: int, n: String) -> void:
 		"by_button": main._back()
 		"menu_button": if g: main._pause()
 		"grip_click":
-			if play and main.hud.panel == "elev":
+			if play and (main.hud.panel == "elev" or g.is_pilot()):
 				g.ask("flash")
 				buzz(0.8, 0.12, i)
 		"primary_click": recenter()

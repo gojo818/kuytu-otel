@@ -1159,9 +1159,129 @@
 "OK",
 "OK"
 ],
-"Gece vardiyasındasınız. Herkes kendi odasında oturur, sabah 06:00'ya kadar dayanır.\n\nLobiye gelen her misafir 6 testten geçer. Testler oyunculara gecenin başında dağıtılır.\n3+ kişide birine 0 test düşer: o kişi ASANSÖRÜ yönetir ve kimin bineceğini seçer.\n\nTek testte bile anomali çıkarsa misafir sahtedir. Asansörde gerçek yüzü ortaya çıkar:\nkamerayla FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. Masumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali koridorlardan kapına gelir. Tıkırtıyı duyunca KAPIYI kapat,\nama kapalı kapı elektriğini bitirir. Kameralardan nerede olduğunu izle.\n\nTELEFON: kadrandan oda numarasını çevirip arkadaşınla sesli konuş. 0 herkesi arar.\nODALAR: kapısı açık arkadaşının odasına git, yüz yüze konuş. Ama işin kendi odanda kalır!\nASANSÖRCÜ: gece hastalanabilir. Kafası açılınca hemen FLAŞ ÇEK.": [
-"You work the night shift. Everyone sits in their own room and has to last until 6 AM.\n\nEvery guest in the lobby goes through 6 tests. Tests are handed out at the start of the night.\nWith 3+ players one gets no tests: they run the ELEVATOR and decide who goes up.\n\nIf even one test shows an anomaly, the guest is fake. In the elevator its true face comes out:\nuse the FLASH, or SLAM THE DOOR on the threshold. Hurting innocents costs stars.\n\nAnomalies that get in come down the halls to your door. When you hear knocking, CLOSE it,\nbut a closed door drains your power. Track them on the cameras.\n\nPHONE: dial a room number and talk to your friend. 0 calls everyone.\nROOMS: visit a friend whose door is open and talk face to face. Your work stays in your room!\nOPERATOR: he may fall ill at night. When his head opens, FLASH at once.",
-"Ihr habt Nachtschicht. Jeder sitzt in seinem Zimmer und muss bis 6 Uhr durchhalten.\n\nJeder Gast in der Lobby durchläuft 6 Tests. Sie werden zu Beginn der Nacht verteilt.\nAb 3 Spielern bekommt einer keinen Test: er steuert den AUFZUG und entscheidet, wer hochfährt.\n\nZeigt nur ein Test eine Anomalie, ist der Gast falsch. Im Aufzug zeigt er sein wahres Gesicht:\nBLITZEN oder an der Schwelle die TÜR ZUSCHLAGEN. Unschuldige kosten Sterne.\n\nEntkommene Anomalien kommen durch die Flure zu dir. Klopft es, TÜR ZU,\naber eine geschlossene Tür frisst Strom. Verfolge sie mit den Kameras.\n\nTELEFON: Zimmernummer wählen und mit Freunden reden. 0 ruft alle an.\nZIMMER: Besuche Freunde mit offener Tür. Deine Arbeit bleibt in deinem Zimmer!\nLIFTBOY: Er kann nachts krank werden. Öffnet sich sein Kopf, sofort BLITZEN.",
-"Hacéis el turno de noche. Cada uno está en su cuarto y debe aguantar hasta las 6.\n\nCada huésped del vestíbulo pasa 6 pruebas, repartidas al empezar la noche.\nCon 3 o más jugadores, uno no recibe pruebas: maneja el ASCENSOR y decide quién sube.\n\nSi una sola prueba da anomalía, el huésped es falso. En el ascensor muestra su verdadera cara:\nusa el FLASH o CIERRA LA PUERTA en el umbral. Herir inocentes cuesta estrellas.\n\nLas anomalías que entran llegan a tu puerta por los pasillos. Si llaman, CIÉRRALA,\npero cerrada gasta tu luz. Síguelas con las cámaras.\n\nTELÉFONO: marca un número de habitación y habla. El 0 llama a todos.\nCUARTOS: visita a un amigo con la puerta abierta. ¡Tu trabajo sigue en tu cuarto!\nASCENSORISTA: puede enfermar. Cuando se abra su cabeza, FLASH enseguida."
+"%d. GECE BİTTİ. Yeni vardiya için görev seçin.": [
+"NIGHT %d IS OVER. Pick duties for the next shift.",
+"NACHT %d IST VORBEI. Wählt Aufgaben für die nächste Schicht.",
+"NOCHE %d SUPERADA. Elegid tareas para el próximo turno."
+],
+"Asansör kapısında BİR ŞEY var! Flaş çek ya da kapıyı kapat.": [
+"SOMETHING is at the elevator door! Flash it or close the door.",
+"ETWAS steht vor dem Aufzug! Blitzen oder Tür zu.",
+"¡HAY ALGO en la puerta del ascensor! Usa el flash o ciérrala."
+],
+"Işıktan kaçtı!": [
+"It fled from the light!",
+"Es floh vor dem Licht!",
+"¡Huyó de la luz!"
+],
+"ASANSÖRDESİN. Misafirin kafası açılırsa hemen FLAŞ ÇEK!": [
+"YOU ARE IN THE ELEVATOR. If the guest's head opens, FLASH at once!",
+"DU BIST IM AUFZUG. Öffnet sich der Kopf des Gastes, sofort BLITZEN!",
+"ESTÁS EN EL ASCENSOR. Si se abre la cabeza del huésped, ¡FLASH!"
+],
+"FLAŞ": [
+"FLASH",
+"BLITZ",
+"FLASH"
+],
+"BOŞ": [
+"FREE",
+"FREI",
+"LIBRE"
+],
+"PİLOT: ASANSÖRÜN İÇİNDE": [
+"PILOT: IN THE ELEVATOR",
+"PILOT: IM AUFZUG",
+"PILOTO: DENTRO"
+],
+"PİLOT: ODADAN KAMERAYLA": [
+"PILOT: BY CAMERA",
+"PILOT: PER KAMERA",
+"PILOTO: POR CÁMARA"
+],
+"BOŞLARI DAĞIT": [
+"FILL FREE JOBS",
+"REST VERTEILEN",
+"REPARTIR LIBRES"
+],
+"HAZIR, BEKLENİYOR...": [
+"READY, WAITING...",
+"BEREIT, WARTE...",
+"LISTO, ESPERANDO..."
+],
+"HAZIRIM": [
+"I'M READY",
+"ICH BIN BEREIT",
+"ESTOY LISTO"
+],
+"GECE %d / %d  -  GÖREVİNİ SEÇ": [
+"NIGHT %d / %d  -  PICK YOUR DUTIES",
+"NACHT %d / %d  -  WÄHLE DEINE AUFGABEN",
+"NOCHE %d / %d  -  ELIGE TUS TAREAS"
+],
+"Boş işe dokun al, kendi işine dokun bırak. Boş kalanlar otomatik dağıtılır.": [
+"Tap a free job to take it, tap yours to drop it. Free jobs are handed out automatically.",
+"Freie Aufgabe antippen: nehmen. Eigene antippen: abgeben. Der Rest wird verteilt.",
+"Toca una tarea libre para cogerla y la tuya para dejarla. El resto se reparte solo."
+],
+"OYUNCULAR": [
+"PLAYERS",
+"SPIELER",
+"JUGADORES"
+],
+"Başlamasına: %d sn": [
+"Starts in: %d s",
+"Start in: %d s",
+"Empieza en: %d s"
+],
+"Pilot misafirle baş başadır. Kafası açılırsa FLAŞ ÇEK, yoksa ölürsün!": [
+"The pilot is alone with the guest. If its head opens, FLASH or you die!",
+"Der Pilot ist mit dem Gast allein. Kopf offen? BLITZEN, sonst stirbst du!",
+"El piloto está a solas con el huésped. Si se abre su cabeza, ¡FLASH o mueres!"
+],
+"Asansörü alan, kimin yukarı çıkacağını seçer.": [
+"Whoever takes the elevator decides who goes up.",
+"Wer den Aufzug nimmt, entscheidet, wer hochfährt.",
+"Quien lleva el ascensor decide quién sube."
+],
+"Gece %d/5   Misafir %d   Anomali %d": [
+"Night %d/5   Guests %d   Anomalies %d",
+"Nacht %d/5   Gäste %d   Anomalien %d",
+"Noche %d/5   Huéspedes %d   Anomalías %d"
+],
+"GECE %d GÖREVLERİ": [
+"NIGHT %d DUTIES",
+"AUFGABEN NACHT %d",
+"TAREAS, NOCHE %d"
+],
+"ASANSÖR PİLOTU": [
+"ELEVATOR PILOT",
+"AUFZUGPILOT",
+"PILOTO DEL ASCENSOR"
+],
+"5 GECE BİTTİ. HAYATTASINIZ!": [
+"5 NIGHTS OVER. YOU SURVIVED!",
+"5 NÄCHTE VORBEI. IHR LEBT!",
+"5 NOCHES SUPERADAS. ¡SEGUÍS VIVOS!"
+],
+"GECE %d": [
+"NIGHT %d",
+"NACHT %d",
+"NOCHE %d"
+],
+"BU GECEYİ TEKRAR OYNA": [
+"REPLAY THIS NIGHT",
+"NACHT WIEDERHOLEN",
+"REPETIR ESTA NOCHE"
+],
+"BAŞTAN BAŞLA": [
+"START OVER",
+"VON VORN",
+"EMPEZAR DE CERO"
+],
+"5 gece dayanın. Her gece 00:00'dan 06:00'ya sürer ve bir öncekinden zordur.\n\nGÖREVLER: gece başlamadan herkes istediği testi ya da ASANSÖRÜ seçer. Boş kalanlar otomatik dağıtılır.\nLobiye gelen her misafir 6 testten geçer. Tek testte bile anomali çıkarsa misafir sahtedir.\n\nASANSÖR: kimin bineceğini seçer. Odandan kamerayla ya da ASANSÖRÜN İÇİNDE pilot olarak oynanır.\nSahte misafirin kafası açılınca FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. İçerideysen ve geç kalırsan ölürsün.\nMasumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali kapına gelir. Tıkırtıyı duyunca KAPIYI kapat, ama kapalı kapı elektriğini bitirir.\nTELEFON: oda numarasını çevirip konuş. 0 herkesi arar.   ODALAR: kapısı açık arkadaşının odasına git.\nÖlenler sonraki gece geri döner. Herkes ölürse gece kaybedilir.": [
+"Survive 5 nights. Each night runs from 00:00 to 06:00 and is harder than the last.\n\nDUTIES: before each night everyone picks the tests they want, or the ELEVATOR. Free jobs are handed out automatically.\nEvery guest in the lobby goes through 6 tests. If even one test shows an anomaly, the guest is fake.\n\nELEVATOR: decides who goes up. Play it by camera from your room, or as the pilot INSIDE THE ELEVATOR.\nWhen a fake guest's head opens, FLASH, or SLAM THE DOOR on the threshold. If you are inside and too slow, you die.\nHurting innocents costs stars.\n\nAnomalies that get in come to your door. When you hear knocking, CLOSE it, but a closed door drains your power.\nPHONE: dial a room number and talk. 0 calls everyone.   ROOMS: visit a friend whose door is open.\nThe dead return the next night. If everyone dies, the night is lost.",
+"Überlebt 5 Nächte. Jede dauert von 00:00 bis 06:00 und ist schwerer als die letzte.\n\nAUFGABEN: Vor jeder Nacht wählt jeder seine Tests oder den AUFZUG. Der Rest wird automatisch verteilt.\nJeder Gast in der Lobby durchläuft 6 Tests. Zeigt nur einer eine Anomalie, ist der Gast falsch.\n\nAUFZUG: entscheidet, wer hochfährt. Per Kamera aus dem Zimmer oder als Pilot IM AUFZUG.\nÖffnet sich der Kopf eines falschen Gastes: BLITZEN, oder an der Schwelle TÜR ZU. Bist du drin und zu langsam, stirbst du.\nUnschuldige kosten Sterne.\n\nEntkommene Anomalien kommen an deine Tür. Klopft es, TÜR ZU, aber eine geschlossene Tür frisst Strom.\nTELEFON: Zimmernummer wählen und reden. 0 ruft alle an.   ZIMMER: Besuche Freunde mit offener Tür.\nTote kehren in der nächsten Nacht zurück. Sterben alle, ist die Nacht verloren.",
+"Sobrevivid 5 noches. Cada una va de 00:00 a 06:00 y es más difícil que la anterior.\n\nTAREAS: antes de cada noche cada uno elige sus pruebas o el ASCENSOR. Las libres se reparten solas.\nCada huésped del vestíbulo pasa 6 pruebas. Si una sola da anomalía, el huésped es falso.\n\nASCENSOR: decide quién sube. Se juega por cámara desde el cuarto o como piloto DENTRO DEL ASCENSOR.\nSi se abre la cabeza de un huésped falso, usa el FLASH o CIERRA LA PUERTA en el umbral. Si estás dentro y tardas, mueres.\nHerir inocentes cuesta estrellas.\n\nLas anomalías que entran llegan a tu puerta. Si llaman, CIÉRRALA, pero cerrada gasta tu luz.\nTELÉFONO: marca un número y habla. El 0 llama a todos.   CUARTOS: visita a un amigo con la puerta abierta.\nLos muertos vuelven la noche siguiente. Si mueren todos, la noche se pierde."
 ]
 }

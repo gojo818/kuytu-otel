@@ -12,6 +12,8 @@ var top := Control.new()
 var bar := HBoxContainer.new()
 var side := VBoxContainer.new()
 var acts := HBoxContainer.new()
+var jobs := GridContainer.new()  # görev seçme düğmeleri
+var white := 0.0  # pilotun flaşı
 var btn := {}
 var msgs: Array = []
 var test_i := 0
@@ -60,6 +62,10 @@ func _ready() -> void:
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	acts.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(jobs)
+	jobs.columns = 2
+	jobs.add_theme_constant_override("h_separation", 10)
+	jobs.add_theme_constant_override("v_separation", 10)
 	add_child(big)
 	big.add_theme_font_size_override("font_size", 64)
 	big.add_theme_constant_override("outline_size", 12)
@@ -76,7 +82,7 @@ func _full(c: Control) -> void:
 func setup(game: Game) -> void:
 	g = game
 	feed.texture = g.feed.get_texture()
-	for e in [["door", "KAPI", "Boşluk"], ["cam", "KAMERA", "1"], ["test", "TESTLER", "2"], ["elev", "ASANSÖR", "3"], ["phone", "TELEFON", "4"], ["visit", "ODALAR", "5"], ["home", "ODANA DÖN", "6"], ["wave", "EL SALLA", "G"], ["mic", "MİKROFON", "M"]]:
+	for e in [["door", "KAPI", "Boşluk"], ["cam", "KAMERA", "1"], ["test", "TESTLER", "2"], ["elev", "ASANSÖR", "3"], ["phone", "TELEFON", "4"], ["flash", "FLAŞ", "F"], ["visit", "ODALAR", "5"], ["home", "ODANA DÖN", "6"], ["wave", "EL SALLA", "G"], ["mic", "MİKROFON", "M"]]:
 		var n: String = e[0]
 		var b := mk(bar, e[1] if Cfg.is_touch() else "%s [%s]" % [tr(e[1]), e[2]], func() -> void: action(n), 150)
 		btn[n] = b
@@ -92,8 +98,12 @@ func mk(p: Node, t: String, f: Callable, w := 150, h := 58) -> Button:
 
 func action(n: String) -> void:
 	if g == null or ended: return
+	if g.stage == Game.PLAN and n != "mic": return
 	if n == "door":
 		g.toggle_door()
+		return
+	if n == "flash":
+		if g.is_pilot(): g.ask("flash")
 		return
 	if n == "wave":
 		g.wave()
@@ -104,11 +114,11 @@ func action(n: String) -> void:
 	if n == "home":
 		if not g.at_home(): g.ask("go", g.my_room)
 		return
-	if n == "visit" and g.order.size() < 2: return
+	if n == "visit" and (g.order.size() < 2 or g.is_pilot()): return
 	if n in ["test", "elev", "phone"] and not g.at_home() and g.me_alive():
 		toast("Bunun için kendi odanda olmalısın")
 		return
-	if n == "elev" and not g.is_op(): return
+	if n == "elev" and (not g.is_op() or g.is_pilot() and g.phase() in [Game.BOARD, Game.RIDE]): return
 	if n == "test" and g.my_tests().is_empty(): return
 	if panel == n: close()
 	else: open(n)
@@ -129,6 +139,7 @@ func open(n: String) -> void:
 	_sig_state = ""
 
 func close() -> void:
+	if panel == "plan" and g and g.stage == Game.PLAN: return
 	if panel != "": Sfx.play("click")
 	panel = ""
 	light_on = false
@@ -163,9 +174,13 @@ func refresh() -> void:
 		g.rig.fade.material_override.albedo_color.a = clampf(fade * 1.6, 0, 1)
 	for m in msgs: m[1] -= d
 	msgs = msgs.filter(func(m: Array) -> bool: return m[1] > 0)
+	white = maxf(0, white - d * 2.5)
+	if (g.stage == Game.PLAN) != (panel == "plan") and (g.stage == Game.PLAN or panel == "plan"):
+		panel = "plan" if g.stage == Game.PLAN and not ended else ""
+		_sig_state = ""
 	var r := rect()
 	if panel == "elev":
-		if not g.is_op(): close()
+		if not g.is_op() or g.is_pilot() and g.phase() in [Game.BOARD, Game.RIDE]: close()
 		else:
 			var want := 1 if g.phase() in [Game.BOARD, Game.RIDE] or g.opr[0] in [1, 2] else 0
 			if g.feed_i != want:
@@ -177,17 +192,20 @@ func refresh() -> void:
 	bar.position = Vector2(0, size.y - 74)
 	bar.size = Vector2(size.x, 58)
 	bar.visible = not ended
-	var al := g.me_alive()
+	var al := g.me_alive() and g.stage == Game.PLAY
 	btn["door"].visible = al
 	var hm := g.at_home()
 	var nr := not g.near_ids().is_empty()
 	btn["test"].visible = al and hm and not g.my_tests().is_empty()
 	btn["elev"].visible = al and hm and g.is_op()
 	btn["phone"].visible = al and hm
-	btn["visit"].visible = al and g.order.size() > 1
+	btn["cam"].visible = g.stage == Game.PLAY
+	btn["flash"].visible = al and g.is_pilot()
+	btn["flash"].modulate = Color("707a80") if g.flash_cd > 0 else (Color("ffe060") if g.revealed() else Color("b0e0ff"))
+	btn["visit"].visible = al and g.order.size() > 1 and not g.is_pilot()
 	btn["home"].visible = al and not hm
 	btn["wave"].visible = al and nr and not g.rig
-	btn["mic"].visible = al and nr
+	btn["mic"].visible = not g.talkers().is_empty() and (al and nr or g.stage == Game.PLAN)
 	btn["mic"].modulate = Color("ff8070") if g.phone.voice.muted else Color("80ffa0")
 	var closed: bool = g.pl[g.owner_here()][1] == 1
 	btn["door"].text = ("KAPI: KAPALI" if closed else "KAPI: AÇIK")
@@ -226,11 +244,13 @@ func _controls(r: Rect2) -> void:
 		"test": s += "%d%s%s%d" % [test_i, g.marks, g.my_tests(), g.phase()]
 		"elev": s += "%d%s" % [g.phase(), g.marks.has(-1)]
 		"phone": s += "%d%s" % [g.phone.state, g.phone.voice.muted]
+		"plan": s += "%s%d%d%s%d" % [g.assign, g.op, g.inside, g.ready_ids, g.alive_ids().size()]
 		"visit": s += "%d%s" % [g.my_loc(), g.order.map(func(i: int) -> Array: return [g.room_at(i), g.pl[i][1]])]
 	if s != _sig_state:
 		_sig_state = s
 		_clear(side)
 		_clear(acts)
+		_clear(jobs)
 		match panel:
 			"cam":
 				for i in g.hotel.cams.size():
@@ -263,6 +283,7 @@ func _controls(r: Rect2) -> void:
 					mk(acts, "KOV", func() -> void: g.ask("reject"), 150).modulate = Color("ffb080")
 				mk(acts, "FLAŞ ÇEK [F]", func() -> void: g.ask("flash"), 200).modulate = Color("b0e0ff")
 				mk(acts, "KAPIYI KAPAT [C]", func() -> void: g.ask("edoor"), 230).modulate = Color("ff8070")
+			"plan": _plan_buttons()
 			"visit":
 				for i in g.order.size():
 					if i == g.my_loc(): continue
@@ -279,9 +300,46 @@ func _controls(r: Rect2) -> void:
 	side.visible = panel in ["cam", "test", "phone", "visit"]
 	side.add_theme_constant_override("separation", 5 if panel == "cam" else 8)
 	side.position = Vector2(r.end.x - (242 if panel == "phone" else 220), r.position.y + 12)
-	acts.visible = panel in ["test", "elev", "phone"]
+	jobs.visible = panel == "plan"
+	jobs.position = r.position + Vector2(24, 100)
+	acts.visible = panel in ["test", "elev", "phone", "plan"]
 	acts.position = Vector2(r.position.x + 10, r.end.y - 68)
-	acts.size = Vector2(r.size.x - (250 if panel != "elev" else 20), 58)
+	acts.size = Vector2(r.size.x - (250 if not panel in ["elev", "plan"] else 20), 58)
+
+## Görev seçimi: boş işe dokun al, kendi işine dokun bırak
+func _plan_buttons() -> void:
+	var pick := func(t: String, who: int, k: int) -> void:
+		var b := mk(jobs, "%s: %s" % [tr(t), g.pname(who) if who else tr("BOŞ")], func() -> void:
+			Sfx.play("stamp", 0.5)
+			g.ask("take", k), 325, 62)
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.clip_text = true
+		b.disabled = who != 0 and who != Net.my_id
+		b.modulate = Cfg.COLORS[Net.players[who][1]].lightened(0.45) if Net.players.has(who) else Color(0.75, 0.75, 0.75)
+	for i in 6: pick.call(Game.TESTS[i], g.assign[i], i)
+	pick.call("ASANSÖR", g.op, 6)
+	var w := mk(jobs, "PİLOT: ASANSÖRÜN İÇİNDE" if g.inside else "PİLOT: ODADAN KAMERAYLA", func() -> void:
+		Sfx.play("click")
+		g.ask("inside", 1 - g.inside), 325, 62)
+	w.disabled = not g.is_op()
+	w.modulate = Color("ff9080") if g.inside else Color("b0e0ff")
+	if Net.is_host and g.order.size() > 1: mk(acts, "BOŞLARI DAĞIT", func() -> void: g.ask("fill"), 240)
+	mk(acts, "HAZIR, BEKLENİYOR..." if Net.my_id in g.ready_ids else "HAZIRIM", func() -> void: g.ask("ready"), 300).modulate = Color("80ffa0")
+
+func _draw_plan(r: Rect2) -> void:
+	txt(frame, r.position + Vector2(28, 48), tr("GECE %d / %d  -  GÖREVİNİ SEÇ") % [g.night, Game.NIGHTS], 38, Color("ffd070"))
+	txt(frame, r.position + Vector2(28, 82), "Boş işe dokun al, kendi işine dokun bırak. Boş kalanlar otomatik dağıtılır.", 24, Color("a8a898"))
+	var x := r.position.x + 710
+	txt(frame, Vector2(x, r.position.y + 128), "OYUNCULAR", 28, Color("ffd070"))
+	for i in g.order.size():
+		var id: int = g.order[i]
+		if not Net.players.has(id): continue
+		var y := r.position.y + 168 + i * 38
+		var rd: bool = id in g.ready_ids
+		frame.draw_circle(Vector2(x + 10, y - 9), 9, Color("50e070") if rd else Color("565a52"))
+		txt(frame, Vector2(x + 30, y), g.pname(id), 28, Cfg.COLORS[Net.players[id][1]].lightened(0.35))
+	if g.order.size() > 1: txt(frame, Vector2(r.end.x - 330, r.position.y + 48), tr("Başlamasına: %d sn") % ceili(g.stage_t), 28, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_RIGHT, 302)
+	txt(frame, r.position + Vector2(28, 420), "Pilot misafirle baş başadır. Kafası açılırsa FLAŞ ÇEK, yoksa ölürsün!" if g.inside else "Asansörü alan, kimin yukarı çıkacağını seçer.", 25, Color("ff9080") if g.inside else INK)
 
 func _mark(b: int) -> void:
 	if g.phase() != Game.DESK: return
@@ -337,7 +395,7 @@ func _draw_top() -> void:
 		var pts := PackedVector2Array()
 		for k in 10: pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5) * (12.0 if k % 2 == 0 else 5.0))
 		top.draw_colored_polygon(pts, Color("ffc840") if i < g.stars else Color(0.2, 0.2, 0.2, 0.8))
-	txt(top, Vector2(346, 42), tr("Misafir %d   Anomali %d") % [g.guests, g.kills], 28, Color("d8d8c8"))
+	txt(top, Vector2(346, 42), tr("Gece %d/5   Misafir %d   Anomali %d") % [g.night, g.guests, g.kills], 28, Color("d8d8c8"))
 	if g.me_alive():
 		var x := size.x - 330
 		var p := g.power()
@@ -364,13 +422,14 @@ func _draw_top() -> void:
 		cx = maxf(cx, w / 2 + 8)
 		top.draw_rect(Rect2(cx - w / 2, y1 - 28, w, 40), Color(0, 0, 0, 0.78))
 		txt(top, Vector2(cx - w / 2, y1), line, fs, Color("fff2d8"), HORIZONTAL_ALIGNMENT_CENTER, w)
+	if white > 0 and not g.rig: top.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, white * 0.75))
 	if fade > 0 and not g.rig: top.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, clampf(fade * 1.6, 0, 1)))
 	if not g.me_alive() and g.scare_t <= 0 and not ended: txt(top, Vector2(size.x - 330, 42), "ÖLDÜN - İZLİYORSUN", 28, Color("ff6050"))
 	if intro > 0 and panel == "" and not ended:
 		var r := Rect2(size.x / 2 - 330, 120, 660, 110 + 36 * g.order.size())
 		top.draw_rect(r, Color(0.02, 0.03, 0.03, 0.88))
 		top.draw_rect(r, Color("c8a050"), false, 4)
-		txt(top, r.position + Vector2(0, 40), "BU GECENİN GÖREVLERİ", 36, Color("ffd070"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		txt(top, r.position + Vector2(0, 40), tr("GECE %d GÖREVLERİ") % g.night, 36, Color("ffd070"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		_duties(top, r.position + Vector2(26, 82))
 		txt(top, r.position + Vector2(0, r.size.y - 14), "Sabah 6'ya kadar dayanın", 24, Color("a8a898"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
@@ -380,7 +439,7 @@ func _duties(c: Control, p: Vector2) -> void:
 		var ts := []
 		for k in 6: if g.assign[k] == id: ts.append(tr(Game.TESTS[k]))
 		var t := ", ".join(ts) if ts.size() < 6 else tr("BÜTÜN TESTLER")
-		if id == g.op: t = tr("ASANSÖR") + ("" if ts.is_empty() else " + " + t)
+		if id == g.op: t = tr("ASANSÖR PİLOTU" if g.inside else "ASANSÖR") + ("" if ts.is_empty() else " + " + t)
 		if not g.alive(id): t = tr("ÖLÜ")
 		var col: Color = Cfg.COLORS[Net.players[id][1]].lightened(0.35) if Net.players.has(id) else Color.GRAY
 		txt(c, p + Vector2(0, i * 36), "%d  %s: %s" % [i + 1, g.pname(id), t], 27 if t.length() < 34 else 22, col)
@@ -396,6 +455,7 @@ func _draw_panel() -> void:
 	if panel == "phone": _draw_phone(r)
 	elif panel == "test": _draw_test(r)
 	elif panel == "visit": _draw_visit(r)
+	elif panel == "plan": _draw_plan(r)
 
 func _draw_over() -> void:
 	if panel == "" or g == null: return
@@ -620,7 +680,7 @@ func _draw_visit(r: Rect2) -> void:
 		frame.draw_rect(b, c.darkened(0.78))
 		frame.draw_rect(b, Color("ffe060") if i == g.my_loc() else c.darkened(0.3), false, 5)
 		txt(frame, b.position + Vector2(12, 30), tr("ODA %d - %s") % [i + 1, g.pname(id)], 26, c.lightened(0.45))
-		var cl: bool = g.pl[id][1] == 1
+		var cl: bool = g.pl[id][1] == 1 or id == g.pilot()
 		txt(frame, b.position + Vector2(12, 192), "kapı kapalı" if cl else "kapı açık", 24, Color("ff8070") if cl else Color("80ffa0"))
 		var k := 0
 		for q in g.order:

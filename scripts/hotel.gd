@@ -109,6 +109,7 @@ func build(n_rooms: int, cols: Array) -> void:
 	_stairs(Vector3(40, 0, -50))
 	_laundry(Vector3(40, 0, -90))
 	for i in n_rooms: _room(i, cols[i])
+	if n_rooms > 0: _cab_desk()
 
 func _lobby() -> void:
 	var h := 3.4
@@ -229,7 +230,46 @@ func line_sheet(r: Node3D, p: Vector3) -> void:
 	Sculpt.loft(r, Sculpt.mat("cloth", Color("d4d6c8")), [[0.75, 0.62, 0.07], [1.2, 0.58, 0.03], [1.8, 0.57, 0.05], [2.3, 0.55, 0.012]], Vector3(p.x, 0, p.z), 12)
 
 const ROOM_X := 90.0
-func room_pos(i: int) -> Vector3: return Vector3(ROOM_X + i * 16, 0, 0)
+var cab := -1  # asansör kabininin "oda" sırası
+func room_pos(i: int) -> Vector3: return CAB if i == cab else Vector3(ROOM_X + i * 16, 0, 0)
+
+const CAB := Vector3(4.3, 0, 0.5)
+## Kabindeki oyuncu pilotun masası: ekran, test kutusu, telefon, düğme paneli
+func _cab_desk() -> void:
+	cab = rooms.size()
+	var r := Sculpt.pivot(self, CAB)
+	Sculpt.box(r, Sculpt.mat("wood", Color("a08878")), Vector3(1.5, 0.05, 0.26), Vector3(0.85, 0.98, 0.92), 0.8, 0.01)
+	var m := Sculpt.pivot(r, Vector3(1.0, 1.2, 0.93))
+	m.rotation.y = PI - 0.6
+	Sculpt.box(m, Sculpt.mat("plaster", Color("a8a490")), Vector3(0.42, 0.34, 0.12), Vector3(0, 0, -0.03), 0, 0.03)
+	var scr := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.35, 0.24)
+	scr.mesh = qm
+	scr.position.z = 0.036
+	scr.material_override = Sculpt.mat("", Color("3a5a4a"), 0.7)
+	m.add_child(scr)
+	var tc := Sculpt.pivot(r, Vector3(0.58, 1.1, 0.93))
+	tc.rotation.y = PI - 0.6
+	Sculpt.box(tc, Sculpt.mat("metal", Color("8a9c90")), Vector3(0.26, 0.2, 0.14), Vector3.ZERO, 0, 0.02)
+	for k in 6: Sculpt.ball(tc, Sculpt.mat("", Color("e0a840") if k % 2 else Color("60c070"), 0.7), Vector3(-0.07 + (k % 3) * 0.07, 0.04 - (k / 3) * 0.07, 0.075), Vector3.ONE * 0.017, 6)
+	var bk := Sculpt.mat("plaster", Color("2c2628"))
+	Sculpt.loft(r, bk, [[0, 0.1, 0.09], [0.06, 0.07, 0.06], [0.09, 0.05, 0.04]], Vector3(1.4, 1.0, 0.9), 10)
+	var hs := Sculpt.pivot(r, Vector3(1.4, 1.12, 0.9))
+	Sculpt.box(hs, bk, Vector3(0.24, 0.035, 0.05), Vector3.ZERO, 0, 0.01)
+	for s in [-1, 1]: Sculpt.box(hs, bk, Vector3(0.06, 0.06, 0.06), Vector3(0.1 * s, -0.02, 0), 0, 0.01)
+	Sculpt.box(r, Sculpt.mat("brass"), Vector3(0.2, 0.42, 0.03), Vector3(0.22, 1.36, 1.03), 0, 0.01)
+	for k in 6: Sculpt.ball(r, Sculpt.mat("", Color("ffd070") if k != 3 else Color("e04030"), 0.8), Vector3(0.17 + (k % 2) * 0.1, 1.5 - (k / 2) * 0.13, 1.0), Vector3.ONE * 0.026, 7)
+	rooms.append({"root": r, "lamp": Sculpt.omni(r, Vector3(0.9, 1.6, 0.6), Color("ffd8a0"), 1.6, 0.6), "ceil": Sculpt.omni(r, Vector3(1.4, 2.3, 0), Color("ffe0b0"), 3.0, 0.9), "corr": Sculpt.omni(self, Vector3(3.2, 2.3, 0.5), Color("a8c0a8"), 3.4, 0.7), "screen": scr, "hs": hs})
+
+## Pilotun elindeki flaşlı fotoğraf makinesi
+static func photo_cam(p: Node3D, at: Vector3) -> Node3D:
+	var n := Sculpt.pivot(p, at)
+	Sculpt.box(n, Sculpt.mat("plaster", Color("2a2628")), Vector3(0.15, 0.1, 0.06), Vector3.ZERO, 0, 0.01)
+	Sculpt.box(n, Sculpt.mat("brass"), Vector3(0.152, 0.018, 0.062), Vector3(0, 0.03, 0))
+	Sculpt.box(n, Sculpt.mat("", Color("e8f0ff"), 0.8), Vector3(0.07, 0.045, 0.04), Vector3(0.03, 0.075, -0.005), 0, 0.008)
+	Sculpt.loft(n, Sculpt.mat("metal"), [[0, 0.035, 0.035], [0.05, 0.032, 0.032]], Vector3(-0.02, -0.005, -0.03), 10).rotation.x = -PI / 2
+	return n
 
 func _room(i: int, col: Color) -> void:
 	var r := Sculpt.pivot(self, room_pos(i))

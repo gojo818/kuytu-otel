@@ -33,6 +33,7 @@ func _ready() -> void:
 		"host": _host()
 		"join": _join()
 		"solo": _solo()
+		"pilot": _pilot()
 		"shot": _shots()
 		"vr": _vr()
 		"xr": _xr()
@@ -50,9 +51,18 @@ func _host() -> void:
 	Net.begin_match()
 	var g: Game = main.game
 	var other: int = g.order[1 - g.my_room]
+	# görev seçimi: herkes kendi alır, boş kalan dağıtılır
+	if g.stage != Game.PLAN or main.hud.panel != "": print("   (ekran bir kare sonra açılır)")
+	await wait(func() -> bool: return main.hud.panel == "plan" and g.assign.count(other) == 4 and other in g.ready_ids, 15, "istemci 4 test seçti ve hazır")
+	g.ask("take", 0)
+	if g.assign[0] != other: fail("başkasının işi alındı")
+	g.ask("take", 6)
+	if g.op != Net.my_id: fail("asansör alınamadı")
+	await nap(0.3)
+	g.ask("ready")
+	if g.stage != Game.PLAY or g.assign[4] != Net.my_id or g.assign[5] != Net.my_id: fail("gece başlamadı %s" % [g.assign])
+	print("ok [host] görevleri oyuncular dağıttı")
 	g.native_t = [0.0, 0.0]
-	g.op = Net.my_id
-	for i in 6: g.assign[i] = other if i < 4 else Net.my_id
 	g.next_t = 9999
 	g.opr_at = 9999
 	g.phone.voice.muted = true
@@ -132,7 +142,28 @@ func _host() -> void:
 	if g.assign.has(other): fail("görevler devredilmedi")
 	g.mons.clear()
 	g.time = Game.NIGHT - 1
-	await wait(func() -> bool: return g.result == 1, 5, "sabah oldu")
+	await wait(func() -> bool: return g.night == 2 and g.stage == Game.PLAN, 5, "ikinci gece")
+	if not g.alive(other): fail("ölen geri dönmedi")
+	# 2. gece: istemci asansörün içinde pilot, misafiri kendi flaşıyla yok eder
+	g.ask("take", 6)
+	await wait(func() -> bool: return g.op == other and g.inside == 1 and other in g.ready_ids, 10, "istemci pilotluğu aldı")
+	g.ask("ready")
+	g.native_t = [0.0, 0.0]
+	if g.room_at(other) != g.cabin() or g.pilot() != other: fail("pilot kabinde değil")
+	g.next_t = 0.1
+	await wait(func() -> bool: return not g.v.is_empty(), 5, "pilota misafir")
+	g.v[1] = 1
+	g.v[2] = 1
+	g.v[3] = Game.DESK
+	g.v[4] = 0.0
+	g.marks = [1, 0, 0, 0, 0, 0]
+	g._send_world()
+	var k2 := g.kills
+	await wait(func() -> bool: return g.kills == k2 + 1, 25, "pilot flaşla yok etti")
+	g.next_t = 9999
+	g.night = 5
+	g.time = Game.NIGHT - 1
+	await wait(func() -> bool: return g.result == 1, 5, "beş gece bitti")
 	await nap(1.5)
 	Net.end_match()
 	await wait(func() -> bool: return main.cur == "lobby" and not Net.in_game, 5, "odaya dönüş")
@@ -151,6 +182,10 @@ func _join() -> void:
 	else: Net.join_online(FileAccess.get_file_as_string(_arg("codefile")))
 	await wait(func() -> bool: return Net.in_game and main.game != null, 30, "maç başladı")
 	var g: Game = main.game
+	await wait(func() -> bool: return main.hud.panel == "plan" and g.seen_stage == 2, 5, "görev ekranı")
+	for i in 4: g.ask("take", i)
+	g.ask("ready")
+	await wait(func() -> bool: return g.stage == Game.PLAY and main.hud.panel == "", 15, "gece başladı")
 	var got := []
 	Net.packet.connect(func(_f: int, t: String, d: Variant) -> void: if t == "vo": got.append(d))
 	await wait(func() -> bool: return g.phone.state == Phone.RINGING, 12, "telefon çalıyor")
@@ -192,7 +227,18 @@ func _join() -> void:
 	await wait(func() -> bool: return not g.danger(), 12, "kapı tuttu")
 	g.toggle_door()
 	await wait(func() -> bool: return not g.me_alive(), 15, "öldüm")
-	await wait(func() -> bool: return g.result == 1, 10, "sabah")
+	await wait(func() -> bool: return g.night == 2 and g.stage == Game.PLAN and g.me_alive(), 10, "yeni gecede geri döndüm")
+	await wait(func() -> bool: return g.op == 0, 6, "asansör boşaldı")
+	g.ask("take", 6)
+	g.ask("inside", 1)
+	g.ask("ready")
+	await wait(func() -> bool: return g.is_pilot() and g.my_loc() == g.cabin() and g.stage == Game.PLAY, 8, "asansörün içindeyim")
+	if g.cam.global_position.distance_to(Hotel.CAB) > 3.5: fail("kamera kabinde değil")
+	await wait(func() -> bool: return g.phase() == Game.DESK and not g.marks.has(-1), 10, "misafir hazır")
+	g.ask("board")
+	await wait(func() -> bool: return g.revealed(), 15, "kafası yanımda açıldı")
+	main.hud.action("flash")
+	await wait(func() -> bool: return g.result == 1, 15, "beş gece")
 	await wait(func() -> bool: return main.cur == "lobby", 10, "odaya dönüş")
 	Net.leave()
 	await nap(0.5)
@@ -210,25 +256,65 @@ func _solo() -> void:
 			if cnt.reduce(func(a: int, b: int) -> int: return a + b) != 6: fail("6 test değil")
 	print("ok [solo] görev dağıtımı 1-6 kişi")
 	g.free()
-	for bot in 2:  # 0: hiçbir şey yapmayan ölmeli/kovulmalı, 1: iyi oynayan sabahı görmeli
+	await _bots([0, 1])
+	done()
+
+## Tek kişi, asansörün içinde: geç kalan ölür, gece yeniden oynanır, iyi oynayan 5 geceyi bitirir
+func _pilot() -> void:
+	Net.start_solo()
+	var g: Game = main.game
+	g.ask("inside", 1)
+	g.ask("ready")
+	await wait(func() -> bool: return g.is_pilot() and g.stage == Game.PLAY, 2, "tek başına pilot")
+	g.native_t = [0.0, 0.0]
+	g.next_t = 0.1
+	g.speed = 6
+	await wait(func() -> bool: return g.phase() == Game.DESK, 4, "misafir")
+	g.v[1] = 1
+	for i in 6: g.ask("mark", i, 0)
+	g.ask("board")
+	await wait(func() -> bool: return not g.me_alive() and g.result == 2, 6, "geç kalan pilot öldü")
+	await wait(func() -> bool: return is_instance_valid(main.end_box), 2, "sonuç ekranı")
+	g.retry()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if g.result != 0 or main.hud.ended or not g.me_alive() or main.hud.panel != "plan" or g.night != 1: fail("gece yeniden başlamadı")
+	print("ok [pilot] gece yeniden oynanıyor")
+	g.ask("ready")
+	g.mons = [[5, 4, Net.my_id, 60.0, 0]]
+	g.ask("flash")
+	if g.mons[0][1] != 1: fail("kapıdaki canavar kaçmadı")
+	print("ok [pilot] flaş kapıdaki canavarı kaçırdı")
+	await _bots([2])
+	done()
+
+## bot 0: hiçbir şey yapmaz, ölmeli/kovulmalı. 1: odadan, 2: asansörün içinden iyi oynar, 5 geceyi bitirmeli
+func _bots(which: Array) -> void:
+	for bot in which:
 		Net.start_solo()
-		g = main.game
-		g.speed = 14 if bot == 0 else 6
+		var g: Game = main.game
+		var seen := 0
+		g.speed = 24
 		var t0 := Time.get_ticks_msec()
 		while g.result == 0:
-			if Time.get_ticks_msec() - t0 > 75000: fail("gece bitmedi")
+			if g.stage == Game.PLAN:
+				if g.night != seen: print("   bot %d: gece %d, yıldız %d, yok edilen %d" % [bot, g.night, g.stars, g.kills])
+				seen = g.night
+				if g.inside != int(bot == 2): g.ask("inside", int(bot == 2))
+				g.ask("ready")
+			if Time.get_ticks_msec() - t0 > 95000: fail("gece bitmedi")
 			await get_tree().process_frame
 			if bot == 0: continue
 			var dg := g.danger()
-			if dg != (g.pl[Net.my_id][1] == 1): g.toggle_door()
+			if dg != (g.pl[Net.my_id][1] == 1) and not (bot == 2 and g.phase() in [Game.BOARD, Game.RIDE]): g.toggle_door()
 			if g.opr[0] == 2 and g.flash_cd <= 0: g.ask("flash")
 			if g.phase() == Game.DESK and g.v[4] > 25:
 				for i in 6: if g.marks[i] < 0: g.ask("mark", i, int(g.v[2] & (1 << i) != 0))
-				g.ask("reject" if g.marks.has(1) else "board")
+				g.ask("reject" if g.marks.has(1) and bot == 1 else "board")
+			if g.revealed() and g.flash_cd <= 0: g.ask("flash")
 		print("   bot %d: sonuç %d, saat %.1f, yıldız %d, misafir %d, enerji %.0f" % [bot, g.result, g.time / 60, g.stars, g.guests, g.power()])
-		if (g.result == 1) != (bot == 1): fail("denge: bot %d" % bot)
+		if (g.result == 1) != (bot >= 1): fail("denge: bot %d" % bot)
 		await nap(0.2)
-	done()
 
 func _snap(n: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -243,6 +329,9 @@ func _shots() -> void:
 	Net.start_solo()
 	var g: Game = main.game
 	var h: Hud = main.hud
+	await nap(0.3)
+	await _snap("01c_gorev")
+	g.ask("ready")
 	g.native_t = [0.0, 0.0]
 	g.opr_at = 9999
 	g.next_t = 0.1
@@ -312,6 +401,49 @@ func _shots() -> void:
 	main._begin(5)
 	g = main.game
 	h = main.hud
+	g.ask("take", 6)
+	g.ask("inside", 1)
+	g._plan_request(900, "take", 0)
+	g._plan_request(900, "take", 3)
+	g._plan_request(901, "take", 1)
+	g._plan_request(901, "ready", 0)
+	await nap(0.3)
+	await _snap("60_gorev3")
+	g.ask("ready")
+	g._start_night()
+	g.native_t = [0.0, 0.0]
+	h.intro = 0
+	g.next_t = 0.1
+	await nap(1.5)
+	g.v[1] = 1
+	g.v[6] = int(_arg("ch", "4"))
+	g.guest_seed = -1
+	await wait(func() -> bool: return g.phase() == Game.DESK, 8, "pilota misafir")
+	await nap(0.5)
+	await _snap("61_pilot_lobi")
+	g.marks = [1, 0, 0, 0, 0, 0]
+	g.ask("board")
+	await wait(func() -> bool: return g.revealed(), 15, "pilotun yanında açıldı")
+	await nap(0.5)
+	await _snap("62_pilot_yuz")
+	g.ask("flash")
+	await nap(0.1)
+	await _snap("63_pilot_flas")
+	g.tyaw = 0.7
+	await nap(1.2)
+	await _snap("64_pilot_masa")
+	h.open("elev")
+	g.next_t = 9999
+	g.mons = [[9, 4, Net.my_id, 60.0, 0]]
+	h.close()
+	g.tyaw = 0
+	await nap(1.0)
+	await _snap("65_pilot_canavar")
+	g.mons = []
+	g._plan(2)
+	g.ask("inside", 0)
+	g._start_night()
+	g.opr_at = 9999
 	h.intro = 0
 	g.next_t = 9999
 	g.native_t = [0.0, 0.0]
@@ -400,6 +532,11 @@ func _vr() -> void:
 	await wait(func() -> bool: return main.game != null, 2, "sol elle oyun başladı")
 	var g: Game = main.game
 	var h: Hud = main.hud
+	await nap(0.2)
+	if h.panel != "plan": fail("görev ekranı yok")
+	await _vsnap("02b_gorev")
+	await _press_btn("HAZIRIM")
+	await wait(func() -> bool: return g.stage == Game.PLAY, 2, "lazerle hazır denildi")
 	g.native_t = [0.0, 0.0]
 	g.next_t = 0.1
 	g.opr_at = 9999
@@ -473,6 +610,41 @@ func _vr() -> void:
 	R.press(1, "grip_click")
 	await wait(func() -> bool: return g.kills == 1, 2, "yan tuşla flaş")
 	h.close()
+	# asansörün içinde pilot: elde fotoğraf makinesi, yan tuş flaş
+	g._plan(2)
+	await nap(0.2)
+	await _press_btn("PİLOT")
+	await _press_btn("HAZIRIM")
+	await wait(func() -> bool: return g.is_pilot() and g.stage == Game.PLAY and h.panel == "", 2, "lazerle pilot olundu")
+	h.intro = 0
+	g.native_t = [0.0, 0.0]
+	g.next_t = 0.1
+	await nap(0.6)
+	for k in ["cam", "test", "elev", "phone"]:
+		R.cam.look_at(g.target_pos(k))
+		_aim_at(g.target_pos(k))
+		await _pull()
+		if h.panel != k: fail("kabinde %s yerine '%s' açıldı" % [k, h.panel])
+		R.press(1, "by_button")
+		await nap(0.1)
+	R.cam.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT), g.hotel.room_pos(g.cabin()) + Game.CAB_SEAT[0])
+	await wait(func() -> bool: return g.phase() == Game.DESK, 8, "pilota misafir")
+	g.v[1] = 1
+	for i in 6: g.ask("mark", i, 1)
+	g.ask("board")
+	await wait(func() -> bool: return g.revealed(), 14, "pilotun yanında açıldı")
+	_aim_at(g.hotel.room_pos(g.cabin()) + Vector3(0.3, 1.2, 0.1))
+	await nap(0.3)
+	await _vsnap("07b_pilot")
+	R.press(1, "grip_click")
+	await wait(func() -> bool: return g.kills == 2, 2, "pilot yan tuşla flaş çekti")
+	g._plan(3)
+	g.ask("inside", 0)
+	g.ask("ready")
+	await nap(0.3)
+	R.cam.global_transform = hd
+	g.native_t = [0.0, 0.0]
+	g.opr_at = 9999
 	g.next_t = 9999
 	g.mons = [[1, 4, Net.my_id, 60.0, 0]]
 	R.cam.look_at(g.target_pos("door") + Vector3(0, 0, 0.6))

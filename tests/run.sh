@@ -7,6 +7,7 @@ MP=""; if [ -z "$BROKER" ]; then mosquitto -c $T/m.conf >/dev/null 2>&1 & MP=$!;
 r() { XDG_DATA_HOME=$T/$1 timeout 110 $G --headless -- --autotest "${@:2}" > $T/$1.log 2>&1; }
 P=()
 r solo --role=solo & P+=($!)
+r pilot --role=pilot & P+=($!)
 r vr --role=vr --vrsim & P+=($!)
 for n in mqtt lan; do
   r $n-host --role=host --net=$n --broker=$BROKER --codefile=$T/$n.code & P+=($!)

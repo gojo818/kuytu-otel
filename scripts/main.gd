@@ -12,6 +12,7 @@ var bg: Node3D
 var bg_cam: Camera3D
 var bg_mon: Actor
 var bg_lamp: OmniLight3D
+var end_box: VBoxContainer
 var pause_box: Control
 var pause_btn: Button
 var post := ShaderMaterial.new()
@@ -325,7 +326,7 @@ func _fill_lobby() -> void:
 func _help() -> void:
 	var v := _open("help")
 	_lbl(v, "NASIL OYNANIR", 40)
-	var t := "Gece vardiyasındasınız. Herkes kendi odasında oturur, sabah 06:00'ya kadar dayanır.\n\nLobiye gelen her misafir 6 testten geçer. Testler oyunculara gecenin başında dağıtılır.\n3+ kişide birine 0 test düşer: o kişi ASANSÖRÜ yönetir ve kimin bineceğini seçer.\n\nTek testte bile anomali çıkarsa misafir sahtedir. Asansörde gerçek yüzü ortaya çıkar:\nkamerayla FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. Masumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali koridorlardan kapına gelir. Tıkırtıyı duyunca KAPIYI kapat,\nama kapalı kapı elektriğini bitirir. Kameralardan nerede olduğunu izle.\n\nTELEFON: kadrandan oda numarasını çevirip arkadaşınla sesli konuş. 0 herkesi arar.\nODALAR: kapısı açık arkadaşının odasına git, yüz yüze konuş. Ama işin kendi odanda kalır!\nASANSÖRCÜ: gece hastalanabilir. Kafası açılınca hemen FLAŞ ÇEK."
+	var t := "5 gece dayanın. Her gece 00:00'dan 06:00'ya sürer ve bir öncekinden zordur.\n\nGÖREVLER: gece başlamadan herkes istediği testi ya da ASANSÖRÜ seçer. Boş kalanlar otomatik dağıtılır.\nLobiye gelen her misafir 6 testten geçer. Tek testte bile anomali çıkarsa misafir sahtedir.\n\nASANSÖR: kimin bineceğini seçer. Odandan kamerayla ya da ASANSÖRÜN İÇİNDE pilot olarak oynanır.\nSahte misafirin kafası açılınca FLAŞ ÇEK ya da eşikteyken KAPIYI KAPAT. İçerideysen ve geç kalırsan ölürsün.\nMasumlara zarar verirsen yıldız gider.\n\nİçeri kaçan anomali kapına gelir. Tıkırtıyı duyunca KAPIYI kapat, ama kapalı kapı elektriğini bitirir.\nTELEFON: oda numarasını çevirip konuş. 0 herkesi arar.   ODALAR: kapısı açık arkadaşının odasına git.\nÖlenler sonraki gece geri döner. Herkes ölürse gece kaybedilir."
 	t = tr(t) + "\n\n"
 	if Cfg.vr: t += tr("Tetik: işaretlediğini kullan   A/X: kapı   B/Y: geri   Yan tuş: flaş   Çubuk: dön, basınca ortala")
 	elif Cfg.is_touch(): t += tr("Sürükle: etrafa bak   Dokun: masadaki cihazlar ya da alttaki düğmeler")
@@ -448,20 +449,27 @@ func _end_game() -> void:
 	post.set_shader_parameter("hurt", 0.0)
 
 func _finish(r: int) -> void:
+	if r == 0:  # aynı gece yeniden
+		hud.ended = false
+		hud.big.text = ""
+		if is_instance_valid(end_box): end_box.queue_free()
+		return
 	hud.close()
 	hud.ended = true
 	if is_instance_valid(pause_box): _pause()
-	hud.big.text = {1: "SABAH OLDU. HAYATTASINIZ!", 2: "OTEL ARTIK ONLARIN", 3: "OTEL KAPATILDI. KOVULDUNUZ."}[r]
+	hud.big.text = {1: "5 GECE BİTTİ. HAYATTASINIZ!", 2: "OTEL ARTIK ONLARIN", 3: "OTEL KAPATILDI. KOVULDUNUZ."}[r]
 	hud.big.modulate = Color("80ffa0") if r == 1 else Color("ff5040")
 	var v := VBoxContainer.new()
+	end_box = v
 	hud.add_child(v)
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	v.add_theme_constant_override("separation", 12)
-	var l := _lbl(v, tr("Saat 0%d:00   Misafir %d   Yok edilen anomali %d   Hayatta %d/%d") % [mini(6, game.hour()), game.guests, game.kills, game.alive_ids().size(), game.order.size()], 28)
+	var l := _lbl(v, tr("GECE %d") % game.night + "   " + tr("Saat 0%d:00   Misafir %d   Yok edilen anomali %d   Hayatta %d/%d") % [6 if r == 1 else game.hour(), game.guests, game.kills, game.alive_ids().size(), game.order.size()], 28)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if r != 1 and Net.is_host: _btn(v, "BU GECEYİ TEKRAR OYNA", func() -> void: game.retry())
 	if Net.mode == "solo":
-		_btn(v, "TEKRAR DENE", func() -> void: Net.start_solo.call_deferred())
+		_btn(v, "BAŞTAN BAŞLA", func() -> void: Net.start_solo.call_deferred())
 		_btn(v, "MENÜ", func() -> void: _quit_match.call_deferred())
 	else:
 		if Net.is_host: _btn(v, "ODAYA DÖN", func() -> void: Net.end_match.call_deferred())
@@ -499,7 +507,7 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 
 func _back() -> void:
-	if game and hud.panel != "" and not is_instance_valid(pause_box): hud.close()
+	if game and not hud.panel in ["", "plan"] and not is_instance_valid(pause_box): hud.close()
 	elif game: _pause()
 	elif cur == "menu": get_tree().quit()
 	else: _menu()
@@ -521,8 +529,8 @@ func _input(e: InputEvent) -> void:
 			KEY_6: hud.action("home")
 			KEY_G: if not game.near_ids().is_empty(): hud.action("wave")
 			KEY_M: hud.action("mic")
-			KEY_F: if hud.panel == "elev": game.ask("flash")
-			KEY_C: if hud.panel == "elev": game.ask("edoor")
+			KEY_F: if hud.panel == "elev" or game.is_pilot(): game.ask("flash")
+			KEY_C: if hud.panel == "elev" or game.is_pilot(): game.ask("edoor")
 
 ## Boş alanda sürükleme bakış, kısa dokunuş odadaki nesneyi kullanır
 func _unhandled_input(e: InputEvent) -> void:

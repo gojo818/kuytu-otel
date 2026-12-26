@@ -111,12 +111,12 @@ func signal_in(id: int, k: String, c: int, to: int) -> void:
 		"say": if c == call_id and state == TALK: _heard(g.pname(id), to)
 
 func voice_in(id: int, d: Array) -> void:
-	if (state == TALK and d[0] == call_id) or id in g.near_ids(): voice.receive(id, [d[1], d[2], d[3]])
+	if (state == TALK and d[0] == call_id) or id in g.talkers(): voice.receive(id, [d[1], d[2], d[3]])
 
 func _process(d: float) -> void:
 	said_t -= d
 	# telefonda ya da aynı odadayken mikrofon açık
-	var on := state == TALK or not g.near_ids().is_empty()
+	var on := state == TALK or not g.talkers().is_empty()
 	if on and not voice.live: voice.start()
 	elif not on and voice.live: voice.stop()
 	if state == CALLING or state == RINGING:

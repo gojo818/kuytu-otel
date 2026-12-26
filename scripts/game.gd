@@ -1,7 +1,12 @@
 class_name Game extends Node3D
-## Bir gece: kurucu mantığı, ağ eşitlemesi, sahne. Oyuncular odalarında oturur.
+## Beş gece: kurucu mantığı, ağ eşitlemesi, sahne. Oyuncular odalarında oturur.
 signal finished_result(r: int)
-const NIGHT := 360.0
+const NIGHT := 300.0
+const NIGHTS := 5
+const PLAN_T := 90.0  # görev seçme süresi (çok kişilik)
+enum {PLAN, PLAY}  # gecenin başında görev seçimi, sonra vardiya
+const NATIVE := [[90.0, 0.0], [60.0, 190.0], [50.0, 170.0], [40.0, 130.0], [30.0, 100.0]]  # otelin kendi canavarları
+const CAB_SEAT := [Vector3(1.85, 1.56, 0.3), PI / 2]  # kabindeki pilotun yeri
 const TESTS := ["KAYIT", "NABIZ", "GÖZ", "SES", "ISI", "RÖNTGEN"]
 enum {NO, ARRIVE, DESK, BOARD, RIDE, LEAVE}  # misafir evreleri
 const BOARD_T := 4.2
@@ -35,12 +40,18 @@ var flash_cd := 0.0
 var edoor_t := 0.0
 var result := 0
 var opr: Array = [0, 0.0]  # asansörcü: [0 iyi 1 hasta 2 dönüştü 3 yok, süre]
+var night := 1
+var stage := PLAN
+var stage_t := PLAN_T
+var inside := 0  # asansörü alan oyuncu kabinin içinde mi
+var ready_ids: Array = []
 # --- kurucu ---
+var last_plan: Array = []
 var speed := 1.0  # testler hızlandırabilir
 var next_t := 7.0
 var streak := 0
 var in_use := {}
-var native_t := [50.0, 200.0]
+var native_t := [90.0, 0.0]
 var mon_id := 1
 var _t_world := 0.0
 var ok_guests := 0
@@ -63,6 +74,8 @@ var seen_loc := -1
 var wave_t := 0.0
 var pose_t := 0.0
 var ready_ok := false
+var seen_stage := -1
+var kam: Node3D
 var dread := 0.0
 var scare_t := 0.0
 var scare: Actor
@@ -116,13 +129,15 @@ func start(sd: int, h: Hud) -> void:
 	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sm.albedo_texture = feed.get_texture()
 	sm.albedo_color = Color(0.75, 1.0, 0.85)
+	kam = Hotel.photo_cam(rig.hands[0] if rig else cam, Vector3(0, 0.03, -0.1) if rig else Vector3(0.27, -0.235, -0.42))
+	if not rig: kam.scale = Vector3.ONE * 0.75
+	kam.visible = false
 	_sit()
 	phone.g = self
 	add_child(phone)
 	randomize()
 	if Net.is_host:
-		_first_assign()
-		_send_world()
+		_plan(1)
 	Net.packet.connect(_packet)
 	Sfx.stop_tracks()
 	Sfx.track("ambience", 0.4)
@@ -139,15 +154,23 @@ func alive_ids() -> Array: return order.filter(func(i: int) -> bool: return aliv
 func me_alive() -> bool: return alive(Net.my_id)
 func room_at(id: int) -> int: return int(pl[id][3]) >> 3 if pl.has(id) else 0
 func my_loc() -> int: return room_at(Net.my_id)
-func at_home() -> bool: return my_loc() == my_room
-func my_eye() -> Vector3: return SEATS[int(pl[Net.my_id][3]) & 7][0]
+func at_home() -> bool: return my_loc() == my_room or is_pilot()
+func cabin() -> int: return order.size()
+## Asansörün içindeki oyuncu (yoksa 0)
+func pilot() -> int: return op if inside == 1 and stage == PLAY else 0
+func is_pilot() -> bool: return pilot() == Net.my_id
+func owner_of(r: int) -> int: return op if r >= cabin() else order[r]
+func seat_of(loc: int) -> Array: return CAB_SEAT if loc >> 3 >= cabin() else SEATS[loc & 7]
+## Sesimi doğrudan duyanlar: aynı odadakiler; görev seçerken herkes
+func talkers() -> Array: return near_ids() if stage == PLAY else order.filter(func(i: int) -> bool: return i != Net.my_id and Net.players.has(i))
+func my_eye() -> Vector3: return seat_of(int(pl[Net.my_id][3]))[0]
 ## Bulunduğum odanın sahibi: kapı ve elektrik onun odasınındır
-func owner_here() -> int: return order[my_loc()]
+func owner_here() -> int: return owner_of(my_loc())
 func in_room(r: int) -> Array: return alive_ids().filter(func(i: int) -> bool: return room_at(i) == r)
 func near_ids() -> Array: return in_room(my_loc()).filter(func(i: int) -> bool: return i != Net.my_id) if me_alive() else []
 func power() -> float: return pl[owner_here()][2] if pl.has(Net.my_id) else 0.0
 func mon_at(r: int) -> bool: return mons.any(func(m: Array) -> bool: return m[1] == 4 and room_at(m[2]) == r)
-func hour() -> int: return int(time / (NIGHT / 6.0))
+func hour() -> int: return mini(5, int(time / (NIGHT / 6.0)))
 func my_tests() -> Array:
 	var o := []
 	for i in 6: if assign[i] == Net.my_id: o.append(i)
@@ -162,19 +185,31 @@ func revealed() -> bool: return phase() == RIDE and v[1] == 1 and v[4] > reveal_
 # ---------- kurucu ----------
 ## 6 test dağıtılır. 3+ kişide biri 0 test alır ve asansörü yönetir.
 func _first_assign() -> void:
-	var ids := order.duplicate()
+	assign = [0, 0, 0, 0, 0, 0]
+	op = 0
+	_fill(order.duplicate())
+
+## Oyuncuların boş bıraktığı işleri en az işi olana verir
+func _fill(ids: Array) -> void:
+	if ids.is_empty(): return
 	ids.shuffle()
-	op = ids[0]
-	var workers: Array = ids if ids.size() < 3 else ids.slice(1)
+	var least := func(w: int) -> int:
+		var best: int = ids[0]
+		for id in ids: if assign.count(id) + (w if id == op else 0) < assign.count(best) + (w if best == op else 0): best = id
+		return best
+	if not op in ids:
+		op = 0
+		op = least.call(0)
 	var ts := range(6)
 	ts.shuffle()
-	if ids.size() == 2:
-		for i in 6: assign[ts[i]] = ids[0] if i < 2 else ids[1]
-	else: for i in 6: assign[ts[i]] = workers[i % workers.size()]
+	for i in ts: if not assign[i] in ids: assign[i] = least.call([0, 0, 2, 99, 99, 99, 99][ids.size()])
 
 func _reassign(dead: int) -> void:
 	var al := alive_ids()
 	if al.is_empty(): return
+	if op == dead and inside:
+		inside = 0
+		opr = [3, 0.0]
 	var load_of := func(id: int) -> int: return assign.count(id) + (3 if id == op else 0)
 	if op == dead or not op in al:
 		al.sort_custom(func(a: int, b: int) -> bool: return assign.count(a) < assign.count(b))
@@ -185,6 +220,53 @@ func _reassign(dead: int) -> void:
 			for id in al: if load_of.call(id) < load_of.call(best): best = id
 			assign[i] = best
 
+## Görev seçme ekranı: önceki gecenin dağılımı hazır gelir, herkes değiştirebilir
+func _plan(n: int) -> void:
+	if n > 1: stars = mini(5, stars + 2)
+	night = n
+	stage = PLAN
+	stage_t = PLAN_T
+	ready_ids = []
+	time = 0
+	v = []
+	mons = []
+	marks = [-1, -1, -1, -1, -1, -1]
+	flash_cd = 0
+	edoor_t = 0
+	opr = [0, 0.0]
+	went = {}
+	in_use = {}
+	for i in order.size(): pl[order[i]] = [int(Net.players.has(order[i])), 0, 100.0, i * 8]
+	var al := alive_ids()
+	assign = [0, 0, 0, 0, 0, 0]
+	op = 0
+	inside = 0
+	if not last_plan.is_empty():
+		for i in 6: if last_plan[0][i] in al: assign[i] = last_plan[0][i]
+		if last_plan[1] in al:
+			op = last_plan[1]
+			inside = last_plan[2]
+	if al.size() == 1: _fill(al)
+	_send_world()
+
+func _start_night() -> void:
+	_fill(alive_ids())
+	last_plan = [assign.duplicate(), op, inside]
+	stage = PLAY
+	next_t = 7.0
+	streak = 0
+	native_t = NATIVE[night - 1].duplicate()
+	opr_at = 9999.0 if night == 1 else randf_range(60, 200)
+	if inside:
+		pl[op][3] = cabin() * 8
+		opr = [3, 0.0]
+	_send_world()
+
+func retry() -> void:
+	result = 0
+	stars = 5
+	_plan(night)
+
 func _new_guest() -> void:
 	var sd := randi_range(1, 0x3fffffff)
 	var bad := randf() < 0.5
@@ -193,12 +275,12 @@ func _new_guest() -> void:
 	streak = (streak + 1 if streak > 0 else 1) if not bad else (streak - 1 if streak < 0 else -1)
 	var mask := 0
 	if bad:
-		var n := randi_range(2, 3) if hour() < 2 else randi_range(1, 2)
+		var n := randi_range(2, 3) if hour() < 2 or night == 1 else randi_range(1, 2)
 		var b := range(6)
 		b.shuffle()
 		for i in n: mask |= 1 << b[i]
 	var pat: float = [80.0, 60.0, 50.0, 45.0, 42.0, 40.0][clampi(alive_ids().size() - 1, 0, 5)]
-	v = [sd, int(bad), mask, ARRIVE, 0.0, pat, randi() % 12, randi_range(1, 8) if mask & 1 else 0]
+	v = [sd, int(bad), mask, ARRIVE, 0.0, pat * (1.2 - 0.05 * night), randi() % 12, randi_range(1, 8) if mask & 1 else 0]
 	marks = [-1, -1, -1, -1, -1, -1]
 	_event("arrive", 0)
 	_send_world()
@@ -228,10 +310,22 @@ func _spawn(step: int) -> void:
 	mon_id += 1
 
 func _wait(step: int) -> float:
-	if step == 4: return maxf(4.5, 7.5 - hour() * 0.5)
-	return randf_range(6, 11) * (1.0 - 0.07 * hour()) * (1.25 if alive_ids().size() == 1 else 1.0)
+	if step == 4: return maxf(4.5, 8.9 - hour() * 0.5 - night * 0.4)
+	return randf_range(6, 11) * (1.25 - 0.05 * night - 0.07 * hour()) * (1.25 if alive_ids().size() == 1 else 1.0)
 
 func _host_tick(d: float) -> void:
+	if stage == PLAN:
+		for id in order: if alive(id) and not Net.players.has(id):
+			pl[id][0] = 0
+			for i in 6: if assign[i] == id: assign[i] = 0
+			if op == id:
+				op = 0
+				inside = 0
+			ready_ids.erase(id)
+			_send_world()
+		if order.size() > 1: stage_t -= d
+		if stage_t <= 0 or alive_ids().all(func(i: int) -> bool: return i in ready_ids): _start_night()
+		return
 	time += d
 	flash_cd = maxf(0, flash_cd - d)
 	edoor_t = maxf(0, edoor_t - d)
@@ -250,7 +344,10 @@ func _host_tick(d: float) -> void:
 		_finish(2)
 		return
 	if time >= NIGHT:
-		_finish(1)
+		if night >= NIGHTS: _finish(1)
+		else:
+			_event("dawn", night)
+			_plan(night + 1)
 		return
 	_guest_tick(d)
 	_opr_tick(d)
@@ -271,7 +368,10 @@ func _host_tick(d: float) -> void:
 				_send_world()
 				continue
 		var rm := room_at(m[2])
-		var own: int = order[rm]
+		var own: int = owner_of(rm)
+		if rm == cabin() and m[1] >= 3 and phase() in [BOARD, RIDE]:  # kabin yolda
+			m[3] = 2.0
+			continue
 		if m[1] < 4:
 			m[1] += 1
 			if m[1] == 4 and mons.any(func(o: Array) -> bool: return o != m and o[1] == 4 and room_at(o[2]) == rm): m[1] = 3
@@ -289,16 +389,19 @@ func _host_tick(d: float) -> void:
 				m[2] = alive_ids().pick_random()
 				m[3] = _wait(1)
 		else:
-			for id in in_room(rm):  # odadaki herkes
-				pl[id][0] = 0
-				_event("dead", id)
-				_reassign(id)
+			for id in in_room(rm): _kill(id)  # odadaki herkes
 			m[1] = 0
 			m[3] = 14.0
 		_send_world()
 
+func _kill(id: int) -> void:
+	pl[id][0] = 0
+	_event("dead", id)
+	_reassign(id)
+
 ## Asansörcü gece bir-iki kez hastalanıp dönüşür; flaş çekilmezse otele dağılır
 func _opr_tick(d: float) -> void:
+	if pilot(): return  # işin başında bir oyuncu var
 	opr[1] += d
 	var to := -1
 	match opr[0]:
@@ -318,12 +421,12 @@ func _opr_set(s: int, ev: String) -> void:
 	_send_world()
 
 func _go(id: int, r: int) -> void:
-	if r < 0 or r >= order.size() or r == room_at(id) or time - went.get(id, -9.0) < 2.0: return
+	if r < 0 or r >= order.size() or r == room_at(id) or time - went.get(id, -9.0) < 2.0 or id == pilot(): return
 	var home: bool = order[r] == id
 	if mon_at(r) or mon_at(room_at(id)):
 		_event("go_mon", id)
 		return
-	if pl[order[r]][1] == 1 and not home:
+	if (pl[order[r]][1] == 1 or order[r] == pilot()) and not home:
 		_event("go_closed", id)
 		return
 	var used := alive_ids().filter(func(i: int) -> bool: return i != id and room_at(i) == r).map(func(i: int) -> int: return int(pl[i][3]) & 7)
@@ -357,6 +460,7 @@ func _guest_tick(d: float) -> void:
 			if v[4] > RIDE_T:
 				if v[1]:
 					_event("escaped", 0)
+					if pilot(): _kill(op)  # kabinde baş başaydılar
 					_spawn(2)
 				else:
 					guests += 1
@@ -377,9 +481,12 @@ func _destroy(how: String) -> void:
 
 func _request(from: int, kind: String, a: int, b: int) -> void:
 	if not alive(from) or result != 0: return
+	if stage == PLAN:
+		_plan_request(from, kind, a)
+		return
 	match kind:
 		"door":
-			var own: int = order[room_at(from)]
+			var own: int = owner_of(room_at(from))
 			if pl[own][2] <= 0: return
 			pl[own][1] = int(a == 1)
 		"go": _go(from, a)
@@ -395,6 +502,11 @@ func _request(from: int, kind: String, a: int, b: int) -> void:
 			if opr[0] in [1, 2]:
 				_event("opr_wait", from)
 				return
+			if pilot():
+				if mon_at(cabin()):
+					_event("board_mon", from)
+					return
+				pl[op][1] = 0
 			_event("board", 0)
 			_set_phase(BOARD)
 		"reject":
@@ -412,6 +524,12 @@ func _request(from: int, kind: String, a: int, b: int) -> void:
 				kills += 1
 				_opr_set(3, "opr_kill")
 			elif phase() == RIDE or (phase() == BOARD and v[4] > DOORWAY[1]): _destroy("flash")
+			elif pilot() and mon_at(cabin()):  # kapıdaki canavar ışıktan kaçar
+				for m in mons: if m[1] == 4 and room_at(m[2]) == cabin():
+					m[1] = 1
+					m[3] = _wait(1)
+				pl[op][2] = maxf(1, pl[op][2] - 5.0)
+				_event("flash_mon", 0)
 		"edoor":
 			if from != op or edoor_t > 0: return
 			edoor_t = 2.5
@@ -422,13 +540,35 @@ func _request(from: int, kind: String, a: int, b: int) -> void:
 		_: return
 	_send_world()
 
+func _plan_request(from: int, kind: String, a: int) -> void:
+	match kind:
+		"take":  # 0-5 test, 6 asansör: boşsa al, benimse bırak
+			if a == 6:
+				if op == 0: op = from
+				elif op == from: op = 0
+				inside = 0
+			elif a >= 0 and a < 6 and assign[a] in [0, from]: assign[a] = from if assign[a] == 0 else 0
+			ready_ids.erase(from)
+		"inside":
+			if from != op: return
+			inside = int(a == 1)
+		"fill": if Net.is_host and from == Net.my_id: _fill(alive_ids())
+		"ready":
+			if from in ready_ids: ready_ids.erase(from)
+			else: ready_ids.append(from)
+			if alive_ids().all(func(i: int) -> bool: return i in ready_ids):
+				_start_night()
+				return
+		_: return
+	_send_world()
+
 func ask(kind: String, a := 0, b := 0) -> void:
 	if Net.is_host: _request(Net.my_id, kind, a, b)
 	else: Net.send("req", [kind, a, b])
 
 func _send_world() -> void:
 	_t_world = 0.5
-	var w := [order, pl, time, stars, guests, kills, v, marks, assign, op, mons, flash_cd, edoor_t, result, opr]
+	var w := [order, pl, time, stars, guests, kills, v, marks, assign, op, mons, flash_cd, edoor_t, result, opr, [night, stage, stage_t, inside], ready_ids]
 	Net.send("world", w)
 	_applied()
 
@@ -457,10 +597,11 @@ func _world_in(w: Variant) -> void:
 	const A := TYPE_ARRAY
 	const I := TYPE_INT
 	const F := TYPE_FLOAT
-	if not ok(w, [A, TYPE_DICTIONARY, F, I, I, I, A, A, A, I, A, F, F, I, A]) or not ok(w[14], [I, F]): return
+	if not ok(w, [A, TYPE_DICTIONARY, F, I, I, I, A, A, A, I, A, F, F, I, A, A, A]) or not ok(w[14], [I, F]) or not ok(w[15], [I, I, F, I]): return
+	if w[15][0] < 1 or w[15][0] > NIGHTS or w[15][1] < 0 or w[15][1] > 1: return
 	if w[0] != order or not (w[6].is_empty() or ok(w[6], [I, I, I, I, F, F, I, I])) or w[7].size() != 6 or w[8].size() != 6: return
 	for i in 6: if typeof(w[7][i]) != I or typeof(w[8][i]) != I: return
-	for id in order: if not ok(w[1].get(id), [I, I, F, I]) or w[1][id][3] < 0 or w[1][id][3] >= order.size() * 8 or w[1][id][3] & 7 > 5: return
+	for id in order: if not ok(w[1].get(id), [I, I, F, I]) or w[1][id][3] < 0 or w[1][id][3] >= order.size() * 8 + 8 or w[1][id][3] & 7 > 5: return
 	for m in w[10]: if not ok(m, [I, I, I, F, I]) or m[1] < 0 or m[1] > 4 or not m[2] in order: return
 	pl = w[1]
 	time = w[2]
@@ -476,15 +617,30 @@ func _world_in(w: Variant) -> void:
 	edoor_t = w[12]
 	result = w[13]
 	opr = w[14]
+	night = w[15][0]
+	stage = w[15][1]
+	stage_t = w[15][2]
+	inside = w[15][3]
+	ready_ids = w[16]
 	_applied()
 
 func _applied() -> void:
 	for i in order.size():
-		hotel.set_door(i, pl[order[i]][1] == 1)
-		var on: bool = pl[order[i]][2] > 0
+		var away: bool = order[i] == pilot()
+		hotel.set_door(i, pl[order[i]][1] == 1 or away)
+		var on: bool = pl[order[i]][2] > 0 and not away
 		hotel.rooms[i]["lamp"].visible = on
 		hotel.rooms[i]["ceil"].visible = on
 		hotel.rooms[i]["screen"].visible = on
+	var st := night * 2 + stage
+	if hud.ended and result == 0: finished_result.emit(0)  # gece yeniden oynanıyor
+	if seen_stage != st:
+		seen_stage = st
+		phone.hang()
+		hud.close()
+		hud.intro = 7.0 if stage == PLAY else 0.0
+		if stage == PLAY: Sfx.play("ding", 0.5, 0.7)
+	if hotel.cab >= 0: hotel.rooms[hotel.cab]["lamp"].visible = pilot() != 0 and pl[op][2] > 0
 	if seen_loc != pl[Net.my_id][3]: _sit()
 	if result != 0 and not hud.ended:
 		Sfx.stop_tracks()
@@ -502,6 +658,13 @@ func _on_event(kind: String, id: int) -> void:
 			Sfx.play("ding", 0.6)
 			hud.toast("Lobiye bir misafir geldi")
 		"mark": Sfx.play("stamp", 0.5)
+		"dawn":
+			Sfx.play("win", 0.8)
+			hud.toast(tr("%d. GECE BİTTİ. Yeni vardiya için görev seçin.") % id, 6, Color("80ff9a"))
+		"board_mon": if mine: hud.toast("Asansör kapısında BİR ŞEY var! Flaş çek ya da kapıyı kapat.", 3, Color("ff5040"))
+		"flash_mon":
+			Sfx.play("scream", 0.8, 0.8)
+			if mine or is_op(): hud.toast("Işıktan kaçtı!", 3, Color("80ff9a"))
 		"board":
 			Sfx.play("ding", 0.4, 1.3)
 			hud.toast("Asansöre biniyor...")
@@ -520,9 +683,12 @@ func _on_event(kind: String, id: int) -> void:
 			hud.toast("Misafir odasına yerleşti", 3, Color("80ff9a"))
 		"flash":
 			_flash_e = 1.0
+			if is_pilot(): hud.white = 1.0
 			Sfx.play("flash", 0.9 if watch or is_op() else 0.2)
 		"edoor": Sfx.play("doorslam", 0.8 if watch or is_op() else 0.2, 0.8)
 		"kill_flash", "kill_door":
+			Sfx.hush()
+			hud.sub[2] = 0.0
 			Sfx.play("scream" if kind == "kill_flash" else "hit", 0.9)
 			if hears(1) and kind == "kill_flash" and opr[0] == 0: hud.say("op_thanks", "ASANSÖRCÜ")
 			hud.toast("ANOMALİ YOK EDİLDİ!", 4, Color("80ff9a"))
@@ -533,7 +699,7 @@ func _on_event(kind: String, id: int) -> void:
 			hud.toast("Kapı MASUM bir misafiri ezdi.  -2 yıldız", 4, Color("ff8060"))
 		"at_door":
 			if here:
-				var p := hotel.room_pos(my_loc()) + Vector3(-3, 1.4, -0.3)
+				var p := hotel.room_pos(my_loc()) + Vector3(-0.8 if is_pilot() else -3.0, 1.4, -0.3)
 				Sfx.at(self, "knock", p, 1.2, 15)
 				Sfx.at(self, "whisper", p, 0.9, 15)
 				hud.say("m_%d" % (int(time) % 4), "???")
@@ -595,8 +761,11 @@ func _die() -> void:
 
 func toggle_door() -> void:
 	if not me_alive() or result != 0: return
-	if power() <= 0:
+	if power() <= 0 or is_pilot() and phase() == RIDE:
 		Sfx.play("click")
+		return
+	if is_pilot() and phase() == BOARD:  # eşikteki misafiri ezer
+		ask("edoor")
 		return
 	ask("door", 1 - pl[owner_here()][1])
 
@@ -605,7 +774,9 @@ func look(rel: Vector2) -> void:
 	tpitch = clampf(tpitch - rel.y * 0.0026 * Cfg.sens, -0.6, 0.45)
 
 const TARGETS := {"cam": Vector3(0, 1.18, -0.75), "phone": Vector3(0.82, 0.9, -0.68), "test": Vector3(-0.92, 0.98, -0.65), "door": Vector3(-2.4, 1.3, -1.0)}
-func target_pos(k: String) -> Vector3: return hotel.room_pos(my_loc()) + TARGETS[k]
+const CAB_TARGETS := {"cam": Vector3(1.0, 1.2, 0.93), "phone": Vector3(1.4, 1.08, 0.9), "test": Vector3(0.58, 1.1, 0.9), "elev": Vector3(0.22, 1.36, 1.0), "door": Vector3(0, 1.3, -0.1)}
+func targets() -> Dictionary: return CAB_TARGETS if my_loc() >= cabin() else TARGETS
+func target_pos(k: String) -> Vector3: return hotel.room_pos(my_loc()) + targets()[k]
 func usable(k: String) -> bool: return at_home() or k in ["cam", "door"]
 
 ## VR: ışına açıca en yakın nesne
@@ -613,9 +784,9 @@ func pick_ray(from: Vector3, dir: Vector3) -> String:
 	if not me_alive() or result != 0: return ""
 	var best := ""
 	var bd := 1.0
-	for k in TARGETS:
+	for k in targets():
 		if not usable(k): continue
-		var a := dir.angle_to(target_pos(k) - from) / (0.3 if k == "door" else 0.17)
+		var a := dir.angle_to(target_pos(k) - from) / (0.17 if k != "door" else (0.22 if is_pilot() else 0.3))
 		if a < bd:
 			bd = a
 			best = k
@@ -624,12 +795,11 @@ func pick_ray(from: Vector3, dir: Vector3) -> String:
 ## Odadaki nesnelere dokunma: ekrandaki en yakın hedef
 func pick(uv: Vector2) -> String:
 	if not me_alive() or result != 0: return ""
-	var o := hotel.room_pos(my_loc())
 	var vs := Vector2(get_viewport().get_visible_rect().size)
 	var best := ""
 	var bd := 0.16
-	for k in TARGETS:
-		var p: Vector3 = o + TARGETS[k]
+	for k in targets():
+		var p := target_pos(k)
 		if not usable(k) or cam.is_position_behind(p): continue
 		var s := cam.unproject_position(p) / vs
 		var dv := (s - uv) * Vector2(vs.x / vs.y, 1)
@@ -647,7 +817,8 @@ func _process(d: float) -> void:
 		if _t_world <= 0: _send_world()
 	else:
 		if not v.is_empty(): v[4] += d
-		time += d
+		if stage == PLAY: time += d
+		else: stage_t = maxf(0, stage_t - d)
 		flash_cd = maxf(0, flash_cd - d)
 		edoor_t = maxf(0, edoor_t - d)
 		opr[1] += d
@@ -666,7 +837,7 @@ func _path(a: Vector3, b: Vector3, k: float) -> Vector3: return a.lerp(b, clampf
 func _visual_guest(d: float) -> void:
 	var ph := phase()
 	var g_open := 0.0
-	var want := 0.0
+	var want := 0.0 if not pilot() or pl[op][1] == 1 else 1.0  # pilot kapıyı kendi açar kapar
 	if ph == NO:
 		if guest:
 			guest.queue_free()
@@ -693,6 +864,7 @@ func _visual_guest(d: float) -> void:
 				want = 1.0
 				p = _path(desk, ed, t / 3.0) if t < 3.0 else _path(ed, RIDER, (t - 3.0) / 1.2)
 			RIDE:
+				want = 0.0
 				p = RIDER
 				guest.moving = false
 			LEAVE:
@@ -722,6 +894,7 @@ func _visual_guest(d: float) -> void:
 
 ## Kameradan/ahizeden duyuluyor mu: 0 lobi, 1 asansör
 func hears(place: int) -> bool:
+	if is_pilot() and me_alive(): return true
 	if hud.panel in ["cam", "elev"] and feed_i == place: return true
 	return place == 0 and hud.panel in ["test", "elev"]
 
@@ -751,7 +924,8 @@ func _sit() -> void:
 		old["corr"].light_color = Color("a8c0a8")
 	seen_loc = pl[Net.my_id][3]
 	hotel.rooms[my_loc()]["screen"].material_override = sm
-	seat_yaw = SEATS[seen_loc & 7][1]
+	seat_yaw = seat_of(seen_loc)[1]
+	kam.visible = is_pilot()
 	tyaw = 0.0
 	yaw = 0.0
 	var eye := hotel.room_pos(my_loc()) + my_eye()
@@ -762,7 +936,7 @@ func _sit() -> void:
 		hud.fade = 1.0
 		Sfx.play("creak", 0.7)
 		for i in 4: get_tree().create_timer(i * 0.22).timeout.connect(Sfx.play.bind("step%d" % (i + 1), 0.8))
-		hud.toast("Odana döndün" if at_home() else tr("%s: ODA %d") % [pname(owner_here()), my_loc() + 1], 3)
+		hud.toast("ASANSÖRDESİN. Misafirin kafası açılırsa hemen FLAŞ ÇEK!" if is_pilot() else "Odana döndün" if at_home() else tr("%s: ODA %d") % [pname(owner_here()), my_loc() + 1], 3)
 
 func my_pose() -> PackedFloat32Array:
 	var o := hotel.room_pos(my_loc())
@@ -790,7 +964,7 @@ func _visual_people(d: float) -> void:
 			a.want = PackedFloat32Array()
 			a.cur = PackedFloat32Array()
 		if a.fresh <= 0:
-			var s: Array = SEATS[int(pl[id][3]) & 7]
+			var s := seat_of(int(pl[id][3]))
 			a.pose(Avatar.flat_pose(s[0], s[1] + sin(time * 0.4 + id % 7) * 0.25, -0.1, r == order.find(id), 0))
 	pose_t -= d
 	if pose_t <= 0 and me_alive() and order.size() > 1:
@@ -808,7 +982,7 @@ func _visual_beasts() -> void:
 		var b: Actor = beasts[m[0]][0]
 		var r := room_at(m[2])
 		var p: Vector3
-		if m[1] == 4: p = hotel.room_pos(r) + Vector3(-2.85, 0, -0.36)
+		if m[1] == 4: p = hotel.room_pos(r) + (Vector3(-0.75, 0, -0.1) if r >= cabin() else Vector3(-2.85, 0, -0.36))
 		else:
 			var s: Array = SPOTS[m[1]]
 			p = s[mini(int(r >= 3), s.size() - 1)] + Vector3((m[0] % 3) * 0.3 - 0.3, 0, 0)
@@ -845,7 +1019,7 @@ func _mood(d: float) -> void:
 			hud.toast("ÖLDÜN. Kameralardan izleyebilirsin.", 6, Color("ff5040"))
 			hud.open("cam")
 	var dg := danger() and me_alive() and result == 0
-	dread = lerpf(dread, 0.5 if dg else (0.35 if revealed() and hud.panel == "elev" else 0.0), 1 - exp(-3 * d))
+	dread = lerpf(dread, 0.5 if dg else (0.35 if revealed() and (hud.panel == "elev" or is_pilot()) else 0.0), 1 - exp(-3 * d))
 	if result == 0: Sfx.track("chase", 0.4 if dg or ((revealed() or opr[0] == 2) and is_op()) else 0.0)
 	if dg:
 		heart_t -= d
@@ -857,8 +1031,9 @@ func _mood(d: float) -> void:
 	fl.light_energy = 0.9 * (randf_range(0.1, 1.0) if dg else (0.6 if sin(t * 13) + sin(t * 3.7) > 1.85 else 1.0))
 	hotel.rooms[my_loc()]["corr"].light_color = Color("ff6048") if dg else Color("a8c0a8")
 	for i in hotel.flick.size(): hotel.flick[i].visible = sin(t * (5 + i % 4) + i * 2.0) + sin(t * 17.0 + i) > -1.75
-	hotel.rooms[my_room]["hs"].visible = phone.state == Phone.IDLE or phone.state == Phone.RINGING
-	if phone.state == Phone.RINGING: hotel.rooms[my_room]["hs"].rotation.x = sin(t * 60) * 0.12
+	var pr: Dictionary = hotel.rooms[cabin() if is_pilot() else my_room]
+	pr["hs"].visible = phone.state == Phone.IDLE or phone.state == Phone.RINGING
+	if phone.state == Phone.RINGING: pr["hs"].rotation.x = sin(t * 60) * 0.12
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS if hud.panel in ["cam", "elev", "test"] or Engine.get_process_frames() % 12 == 0 else SubViewport.UPDATE_DISABLED
 	if not feed_i in range(6) and hud.panel == "": set_feed(0)
 	amb_t -= d
