@@ -4,6 +4,8 @@
 
 **TR** - PC, mobil ve Meta Quest 3 arasında çapraz oynanan (crossplay), 1-6 kişilik, FNAF tarzı piksel korku ve anomali bulma oyunu (eski adıyla KUYTU OTEL). Godot 4.7 ile yapıldı.
 
+**Download / İndir:** https://askargamer.itch.io/dont-let-them-up
+
 ![ekranlar](docs/ekranlar.jpg)
 
 ## Oyun
